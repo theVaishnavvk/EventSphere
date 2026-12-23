@@ -87,14 +87,15 @@ def reports(kind):
     if kind == "events":
         result = rows("""SELECT e.event_id,e.title,e.event_date,e.status,COUNT(p.student_id) enrolled,
                          COUNT(IF(p.attendance=1,1,NULL)) present FROM events e
-                         LEFT JOIN participants p USING(event_id) GROUP BY e.event_id ORDER BY e.event_id""")
+                         LEFT JOIN participants p USING(event_id)
+                         GROUP BY e.event_id,e.title,e.event_date,e.status ORDER BY e.event_id""")
         headers = ["Event ID", "Title", "Date", "Status", "Registered", "Present"]
     elif kind == "students":
         result = rows(f"""SELECT u.user_id,{STUDENT_FIELDS},COUNT(p.event_id) enrolled,
                          COUNT(IF(p.attendance=1,1,NULL)) present FROM users u
                          LEFT JOIN student_profiles s ON s.user_id=u.user_id
                          LEFT JOIN participants p ON u.user_id=p.student_id
-                         WHERE u.role='student' GROUP BY u.user_id ORDER BY u.user_id""")
+                         WHERE u.role='student' GROUP BY u.user_id,{STUDENT_FIELDS} ORDER BY u.user_id""")
         headers = ["Student ID", *STUDENT_HEADERS, "Registered", "Present"]
     else:
         abort(404)

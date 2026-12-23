@@ -36,6 +36,8 @@ def test_remote_requires_ca_even_outside_vercel(deployment):
 
 
 @pytest.mark.parametrize("key,value", [
+    ("DB_HOST", "mysql://bad/path"), ("DB_HOST", "example.org:4000"),
+    ("DB_USER", "root"), ("DB_USER", "test.root"), ("DB_USER", " "), ("COOKIE_SECURE", "yes"),
     ("DB_HOST", ""), ("DB_HOST", "localhost"), ("DB_PORT", "65536"), ("DB_PORT", "bad"),
     ("DB_NAME", ""), ("DB_USER", ""), ("DB_PASSWORD", ""), ("SECRET_KEY", "short"),
     ("DB_SSL_CA_B64", "invalid!"), ("DB_SSL_CA_B64", base64.b64encode(b"not PEM").decode()),
@@ -73,3 +75,32 @@ def test_vercel_entrypoint_and_assets(deployment):
     assert client.get("/.env").status_code == 404
     assert client.get("/config.py").status_code == 404
     assert client.post("/login").status_code == 400
+
+
+@pytest.mark.parametrize("key", ["DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD", "SECRET_KEY"])
+def test_missing_deployment_setting(deployment, key):
+    deployment.delenv(key)
+    with pytest.raises(RuntimeError, match=key):
+        settings()
+
+
+def test_starter_configuration(deployment):
+    deployment.setenv("DB_HOST", "example.tidbcloud.com")
+    deployment.delenv("DB_PORT")
+    with pytest.raises(RuntimeError, match="prefix"):
+        settings()
+    deployment.setenv("DB_USER", "testprefix.campus_app")
+    der = ssl.create_default_context().get_ca_certs(binary_form=True)[0]
+    pem = ssl.DER_cert_to_PEM_cert(der).encode()
+    deployment.setenv("DB_SSL_CA_B64", base64.b64encode(pem).decode())
+    db = settings()["DB"]
+    assert db["port"] == 4000 and db["user"] == "testprefix.campus_app"
+    assert db["ssl_verify_cert"] and db["ssl_verify_identity"] and not db["ssl_disabled"]
+    assert db["time_zone"] == "+05:30" and db["collation"] == "utf8mb4_unicode_ci"
+    deployment.setenv("DB_SSL_CA_B64", base64.b64encode(pem + b"PRIVATE KEY").decode())
+    with pytest.raises(RuntimeError, match="public PEM"):
+        settings()
+    deployment.setenv("VERCEL", "0")
+    deployment.delenv("DB_HOST")
+    deployment.delenv("DB_SSL_CA_B64")
+    assert settings()["DB"]["port"] == 3306

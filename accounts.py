@@ -155,7 +155,8 @@ def users():
         abort(400)
     result = rows("""SELECT u.user_id,u.name,u.role,u.email,u.active,p.department
                      FROM users u LEFT JOIN organizer_profiles p USING(user_id)
-                     WHERE (%s='' OR u.role=%s) AND (LOCATE(%s,u.name) OR LOCATE(%s,u.email))
+                     WHERE (%s='' OR u.role=%s) AND (LOCATE(LOWER(%s) COLLATE utf8mb4_bin,LOWER(u.name) COLLATE utf8mb4_bin)
+                     OR LOCATE(%s,u.email))
                      ORDER BY u.name,u.user_id LIMIT %s OFFSET %s""",
                   (role, role, g.query, g.query, limit, offset))
     return render_template("users.html", users=paged(result), role=role)

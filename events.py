@@ -166,7 +166,7 @@ def event_values(existing):
         if owner:
             if (not owner.isascii() or not owner.isdigit() or len(owner) > 10 or
                     not one("""SELECT user_id FROM users WHERE user_id=%s AND role='organizer'
-                               AND active=1 FOR SHARE""", (owner,))):
+                               AND active=1 FOR UPDATE""", (owner,))):
                 raise ValueError("Select an active organizer or leave the event unassigned.")
     elif "organizer_id" in data and data["organizer_id"] != str(owner):
         abort(403)

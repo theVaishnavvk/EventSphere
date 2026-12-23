@@ -1,48 +1,76 @@
-"""Provision a new schema or check a previously initialized one."""
+"""Create a fresh EventSphere schema or inspect an existing one without replacing data."""
 import argparse
 from getpass import getpass
+import re
 
 import mysql.connector
 from werkzeug.security import generate_password_hash
 
-from config import ROOT, identifier, settings
-from db import transaction
+from accounts import valid_email
+from config import LOOPBACK, ROOT, identifier, settings
+from database.verify import COLUMNS, require, verify_schema
+from db import IntegrityConfigurationError, is_tidb, require_tidb_integrity, transaction
 
-BASE_TABLES = {"users", "organizer_profiles", "events", "participants"}
-TABLES = BASE_TABLES | {"student_profiles"}
+TABLES = set(COLUMNS)
+BASE_TABLES = TABLES - {"student_profiles"}
 
 
-def initialize(options, *, existing_database=False):
+def schema_statements():
+    statements = {}
+    for statement in (ROOT / "database/schema.sql").read_text("utf-8-sig").split(";"):
+        if not statement.strip():
+            continue
+        match = re.match(r"\s*CREATE TABLE IF NOT EXISTS (\w+) \(", statement)
+        if not match or match[1] in statements:
+            raise ValueError("Unexpected statement in database/schema.sql")
+        statements[match[1]] = statement.strip()
+    require(set(statements) == TABLES, "schema file")
+    return statements
+
+
+def initialize(options, *, existing_database=False, verify_only=False):
+    statements = schema_statements()
     server = options.copy()
     name = identifier(server["database"])
-    if not existing_database:
+    create_database = not (existing_database or verify_only)
+    if create_database:
         server.pop("database")
     with mysql.connector.connect(**server) as conn, conn.cursor(buffered=True) as cur:
-        if not existing_database:
+        if is_tidb(conn, options):
+            require_tidb_integrity(cur)
+        cur.execute("""SELECT @@SESSION.foreign_key_checks, @@SESSION.time_zone, @@SESSION.sql_mode,
+                              _utf8mb4'A' COLLATE utf8mb4_unicode_ci = _utf8mb4'a'""")
+        fk, zone, modes, case_insensitive = cur.fetchone()
+        require(str(fk).upper() in {"1", "ON", "TRUE"}, "foreign key checks")
+        require(zone == "+05:30" and case_insensitive == 1, "time zone or collation")
+        require(set(options["sql_mode"].split(",")) <= set(modes.split(",")), "SQL mode")
+        if create_database:
             cur.execute(f"CREATE DATABASE IF NOT EXISTS {name} CHARACTER SET utf8mb4")
             cur.execute(f"USE {name}")
-        cur.execute("SHOW TABLES")
-        existing = {row[0] for row in cur}
-        if existing:
-            if existing not in (BASE_TABLES, TABLES):
-                raise ValueError("Unrecognized database. Choose a fresh target for migration.")
-            cur.execute("SELECT password_hash, session_version, event_time, registered_at "
-                        "FROM users, events, participants LIMIT 0")
-        # The canonical schema uses CREATE TABLE IF NOT EXISTS. A four-table
-        # installation only needs the new student_profiles table.
-        if existing != TABLES:
-            for statement in (ROOT / "database/schema.sql").read_text("utf-8-sig").split(";"):
-                if statement.strip():
+        cur.execute("SHOW FULL TABLES")
+        objects = cur.fetchall()
+        existing = {row[0] for row in objects}
+        require(all(row[1] == "BASE TABLE" for row in objects), "unexpected view")
+        local_upgrade = options["host"].lower() in LOOPBACK and existing == BASE_TABLES and not verify_only
+        if existing or verify_only:
+            require(existing == TABLES or local_upgrade, "unexpected or incomplete table set")
+            verify_schema(cur, existing, statements)
+        if not verify_only and existing != TABLES:
+            # Only a verified, local four-table installation may add student_profiles.
+            for table, statement in statements.items():
+                if table not in existing:
                     cur.execute(statement)
-        cur.execute("SELECT user_id,stream,academic_year,roll_number,phone,photo FROM student_profiles LIMIT 0")
+            verify_schema(cur, TABLES, statements)
 
 
 def seed(options, accounts):
     with transaction(options) as cur:
         for role, name, email, password in accounts:
             email = email.strip().lower()
-            if role not in ("admin", "student", "organizer") or len(password.strip()) < 10:
-                raise ValueError("Use a valid role and at least 10 characters for the password.")
+            if role not in ("admin", "student", "organizer") or not valid_email(email):
+                raise ValueError("Use a valid role and email address.")
+            if len(password.strip()) < 10 or len(password) > 128:
+                raise ValueError("Use a password of 10 to 128 characters.")
             cur.execute("SELECT role FROM users WHERE email=%s", (email,))
             existing = cur.fetchone()
             if existing:
@@ -53,23 +81,34 @@ def seed(options, accounts):
                         (role, name, email, generate_password_hash(password)))
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--admin", help="create the initial administrator by email")
-    parser.add_argument("--setup-user", help="MySQL account with schema privileges")
-    parser.add_argument("--existing-database", action="store_true",
-                        help="Use a database already provisioned by the provider, skipping CREATE DATABASE")
+    parser.add_argument("--setup-user", help="database username with schema privileges")
+    parser.add_argument("--existing-database", action="store_true", help="skip CREATE DATABASE")
+    parser.add_argument("--verify-only", action="store_true", help="read-only checks of all five tables")
     args = parser.parse_args()
     options = settings()["DB"]
+    if args.admin and (args.verify_only or not valid_email(args.admin.strip().lower())):
+        parser.error("Use a valid --admin email only during setup.")
+    if options["host"].lower() not in LOOPBACK and not args.verify_only:
+        if not args.existing_database or not args.setup_user or args.setup_user == options["user"]:
+            parser.error("Remote setup requires --existing-database and a separate --setup-user.")
     if args.setup_user:
-        options.update(user=args.setup_user, password=getpass("MySQL setup password: "))
-    initialize(options, existing_database=args.existing_database)
+        options.update(user=args.setup_user, password=getpass("Database setup password: "))
+    initialize(options, existing_database=args.existing_database, verify_only=args.verify_only)
     if args.admin:
-        from accounts import valid_email
-        if not valid_email(args.admin.strip().lower()):
-            parser.error("Invalid administrator email")
         password = getpass("New admin password (10 to 128 characters): ")
-        if password != getpass("Confirm password: ") or len(password) > 128:
-            parser.error("Password mismatch or too long")
+        if password != getpass("Confirm password: "):
+            parser.error("Passwords do not match.")
         seed(options, [("admin", "Administrator", args.admin, password)])
-    print("Schema ready.")
+    print("Schema verified." if args.verify_only else "Schema ready. Existing accounts were preserved.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (IntegrityConfigurationError, ValueError, RuntimeError) as exc:
+        raise SystemExit(str(exc)) from None
+    except mysql.connector.Error as exc:
+        raise SystemExit(f"Database operation failed ({exc.errno}). Check TLS, privileges and schema.") from None

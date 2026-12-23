@@ -6,7 +6,7 @@ import pytest
 from mysql.connector import connect
 
 from app import create_app
-from config import settings
+from config import LOOPBACK, on_vercel, settings
 from create_db import initialize, seed
 from db import transaction
 
@@ -18,6 +18,8 @@ class Campus:
         self.options = settings()
         self.options.update(TESTING=True, SECRET_KEY=secrets.token_hex(32))
         self.db = self.options["DB"]
+        if on_vercel() or self.db["host"].lower() not in LOOPBACK:
+            raise RuntimeError("Integration tests require a local disposable MySQL target")
         self.db.update(database=self.name, user=os.environ["TEST_DB_USER"],
                        password=os.environ["TEST_DB_PASSWORD"])
         server = self.db.copy()

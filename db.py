@@ -3,6 +3,26 @@ from contextlib import contextmanager
 import mysql.connector
 from flask import current_app, g
 
+from config import tidb_cloud
+
+
+class IntegrityConfigurationError(mysql.connector.DatabaseError):
+    """Required database enforcement is unavailable."""
+
+
+def is_tidb(connection, options):
+    return tidb_cloud(options["host"]) or "tidb" in (connection.server_info or "").lower()
+
+
+def require_tidb_integrity(cursor):
+    """Check provider policy without changing cluster-wide variables."""
+    flags = ("GLOBAL.tidb_enable_check_constraint", "GLOBAL.tidb_enable_foreign_key",
+             "SESSION.foreign_key_checks", "SESSION.tidb_constraint_check_in_place_pessimistic")
+    cursor.execute("SELECT " + ", ".join("@@" + flag for flag in flags))
+    for flag, value in zip(flags, cursor.fetchone(), strict=True):
+        if str(value).upper() not in {"1", "ON", "TRUE"}:
+            raise IntegrityConfigurationError(f"Required TiDB setting is off: {flag}")
+
 
 @contextmanager
 def transaction(options):
@@ -10,7 +30,13 @@ def transaction(options):
     try:
         # A locking read may wait behind another registration. Subsequent
         # counts must see the transaction that just released the event lock.
-        connection.start_transaction(isolation_level="READ COMMITTED")
+        if is_tidb(connection, options):
+            with connection.cursor(buffered=True) as setup:
+                require_tidb_integrity(setup)
+                setup.execute("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                setup.execute("BEGIN PESSIMISTIC")
+        else:
+            connection.start_transaction(isolation_level="READ COMMITTED")
         with connection.cursor(dictionary=True, buffered=True) as cursor:
             yield cursor
         connection.commit()

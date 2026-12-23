@@ -6,7 +6,7 @@ For a bug report, include the affected role, what you tried, what you expected a
 
 Follow the [local setup](README.md#local-setup) through the environment configuration. Install Google Chrome. The browser tests use Playwright with the installed Chrome channel.
 
-Use a **disposable MySQL server**. The suite reads `DB_HOST` and `DB_PORT` from the normal configuration and switches to the credentials below. Verify that those settings point to your test server before continuing. The normal configuration still needs a valid `SECRET_KEY`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`.
+Use a **disposable local MySQL server**. The integration fixture refuses non-loopback hosts and Vercel environments. Close any shell used for TiDB setup first. The suite reads `DB_HOST` and `DB_PORT` from the normal configuration and switches to the credentials below. Verify that those settings point to your test server before continuing. The normal configuration still needs a valid `SECRET_KEY`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`.
 
 The test account needs permission to create schemas and tables, define foreign keys and read and write test rows. Restrict it to schemas beginning with `college_event_test_`. Tests create random schema names and leave those schemas on the server. Dispose of the test instance afterwards.
 
@@ -27,7 +27,7 @@ try {
 }
 ```
 
-The suite covers role permissions, concurrent registrations, profiles and photos, CSV exports, database constraints, the demo calendar, pagination and browser workflows. For a quick check of the public assets, run `node --check public/static/js/script.js` if Node.js is installed.
+TiDB-specific driver checks simulate provider responses locally. Cloud validation is a separate step in [the setup guide](docs/tidb.md). The suite covers schema drift, role permissions, concurrent registrations, profiles and photos, CSV exports, database constraints, the demo calendar, pagination and browser workflows. For a quick check of the public assets, run `node --check public/static/js/script.js` if Node.js is installed.
 
 Keep runtime pins in `pyproject.toml` and `requirements.txt` synchronized. Run `& $python -m pytest -q tests/test_deployment.py` to check the [Vercel configuration](docs/vercel.md), TLS settings and WSGI entry point without a live database.
 

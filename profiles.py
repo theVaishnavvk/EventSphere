@@ -99,12 +99,13 @@ def save_profile(student):
         if exc.errno != 1062:
             raise
         raise ValueError("That email address is already in use.") from None
+    # Use bound values on both engines without MySQL-specific row aliases.
+    fields = (stream or None, year or None, roll or None, phone or None)
     execute("""INSERT INTO student_profiles(user_id,stream,academic_year,roll_number,phone,photo)
-               VALUES(%s,%s,%s,%s,%s,%s) AS incoming
-               ON DUPLICATE KEY UPDATE stream=incoming.stream,academic_year=incoming.academic_year,
-               roll_number=incoming.roll_number,phone=incoming.phone,
-               photo=IF(%s,incoming.photo,student_profiles.photo)""",
-            (uid, stream or None, year or None, roll or None, phone or None, photo, remove or photo is not None))
+               VALUES(%s,%s,%s,%s,%s,%s)
+               ON DUPLICATE KEY UPDATE stream=%s,academic_year=%s,roll_number=%s,phone=%s,
+               photo=IF(%s,%s,photo)""",
+            (uid, *fields, photo, *fields, remove or photo is not None, photo))
     if changed:
         session["version"] = account["session_version"] + 1
     return changed

@@ -10,6 +10,9 @@
 *.pfx
 .private/
 .vercel/
+*.ca-bundle
+*.der
+.envrc
 *.crt
 *.cer
 

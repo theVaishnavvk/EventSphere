@@ -21,7 +21,7 @@ All times use **India Standard Time (UTC+05:30)**. Registration closes at the st
 
 Python and Flask render Jinja templates. MySQL stores events, registrations, accounts and profiles. Pillow processes profile photos. Flask and Vercel serve the files in `public/static/` at `/static/`. There is no frontend build step.
 
-For hosted deployment, follow the [Vercel dashboard guide](docs/vercel.md). It covers managed MySQL, TLS verification, schema setup and production environment variables.
+For a fresh hosted deployment, start with the [TiDB Cloud Starter guide](docs/tidb.md), then follow the [Vercel dashboard guide](docs/vercel.md). See the [compatibility and test report](docs/migration-report.md) for the local results and pending cloud checks. The setup script requires enforced checks and foreign keys. Use `python create_db.py --verify-only` to inspect a configured database without writing data.
 
 ## Local setup
 
