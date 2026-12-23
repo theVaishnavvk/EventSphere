@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'My profile' if editable else 'Student details' }}{% endblock %}
+{% macro portrait() %}
+  {% if student.has_photo %}
+    <img class="portrait" src="{{ url_for('.student_photo',student_id=student.user_id) }}" alt="Profile photo of {{ student.name }}">
+  {% else %}
+    <span class="portrait" aria-hidden="true">{{ student.name[:1]|upper }}</span>
+  {% endif %}
+{% endmacro %}
+{% block content %}
+<section class="panel editor">
+  {% if editable %}
+  <h1>My profile</h1>
+  <p>Admins and organizers of events you’ve joined can see these details and your photo. Your contact and academic details also appear in their CSV exports.</p>
+  <form method="post" enctype="multipart/form-data" class="grid profile">
+    {{ token() }}
+    <div class="wide photo-picker">
+      {{ portrait() }}
+      <div>
+        <label>{{ 'Change photo' if student.has_photo else 'Profile photo' }}
+          <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-help">
+        </label>
+        <small id="photo-help">Still JPEG, PNG or WebP up to 3 MB and 16 megapixels.</small>
+        {% if student.has_photo %}
+          <label class="remove-photo"><input type="checkbox" name="remove_photo" value="1"> Remove photo when I save</label>
+        {% endif %}
+      </div>
+    </div>
+    <label>Full name<input name="name" autocomplete="name" maxlength="100" required value="{{ request.form.get('name',student.name) }}"></label>
+    <label>Phone / WhatsApp<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="7 to 15 digits" value="{{ request.form.get('phone',student.phone or '') }}"></label>
+    <label>Stream<input name="stream" maxlength="100" placeholder="e.g. Computer Science" value="{{ request.form.get('stream',student.stream or '') }}"></label>
+    <label>Academic year<select name="academic_year">
+      <option value="">Not specified</option>
+      {% for year in range(1,9) %}
+        <option value="{{ year }}" {% if request.form.get('academic_year',student.academic_year)|int == year %}selected{% endif %}>Year {{ year }}</option>
+      {% endfor %}
+    </select></label>
+    <label class="wide">Roll number<input name="roll_number" maxlength="40" value="{{ request.form.get('roll_number',student.roll_number or '') }}"></label>
+    <h2 class="wide">Sign-in details</h2>
+    <label>Email address<input name="email" type="email" autocomplete="username" required maxlength="254" value="{{ request.form.get('email',student.email) }}"></label>
+    <label>Current password<input name="current_password" type="password" autocomplete="current-password" maxlength="128" aria-describedby="password-help"></label>
+    <small class="wide" id="password-help">Enter your password only when changing your email. This signs you out on other devices.</small>
+    <div class="actions wide">
+      <button>Save changes</button><a href="{{ url_for('.profile') }}">Discard changes</a>
+    </div>
+  </form>
+  {% else %}
+  <div class="profile-heading">
+    {{ portrait() }}
+    <div><div class="eyebrow">Student details</div><h1>{{ student.name }}</h1></div>
+  </div>
+  <dl class="spec student-details">
+    <dt>Stream</dt><dd>{{ student.stream or 'Not provided' }}</dd>
+    <dt>Academic year</dt><dd>{{ 'Year ' ~ student.academic_year if student.academic_year else 'Not provided' }}</dd>
+    <dt>Roll number</dt><dd>{{ student.roll_number or 'Not provided' }}</dd>
+    <dt>Phone / WhatsApp</dt><dd>{% if student.phone %}<a href="tel:{{ student.phone }}">{{ student.phone }}</a>{% else %}Not provided{% endif %}</dd>
+    <dt>Email address</dt><dd><a href="mailto:{{ student.email }}">{{ student.email }}</a></dd>
+  </dl>
+  <a href="{{ url_for('.' + dashboards[g.user.role]) }}">← Dashboard</a>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% set heading = {'home':'Campus calendar', 'admin':'Admin dashboard', 'organizer':'Organizer dashboard', 'student':'My Events'}[view] %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+{% set staff = g.user and g.user.role in ['admin','organizer'] %}
+<section class="heading {{ 'hero' if view=='home' }}">
+  <div>
+    {% if view=='home' %}<div class="eyebrow">Student life</div>
+    {% else %}<div class="eyebrow">{{ g.user.name }}</div>{% endif %}
+    <h1>{{ heading }}</h1>
+    {% if view=='home' %}
+      {% if staff %}
+        <p>Publish an event or manage registrations below.</p>
+        <a class="button" href="{{ url_for('.event_form') }}">+ Add event</a>
+      {% else %}
+        <p>Find upcoming events and see what’s on today.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% if view in ['admin','organizer'] %}<a class="button" href="{{ url_for('.event_form') }}">+ Add event</a>{% endif %}
+  {% if view=='student' %}<a href="{{ url_for('.home') }}">Explore events</a>{% endif %}
+</section>
+{% if stats %}
+<dl class="stats">{% for key,value in stats.items() %}
+  <div><dt>{% if key in ['Admins','Students','Organizers'] %}<a href="{{ url_for('.users',role=key[:-1]|lower) }}">{{ key }}</a>{% else %}{{ key }}{% endif %}</dt>
+  <dd>{{ value }}</dd></div>
+{% endfor %}</dl>
+{% endif %}
+{% if view=='admin' %}
+<div class="actions reports"><strong>Download reports</strong>
+  <a href="{{ url_for('.reports',kind='events') }}">Event participation CSV</a>
+  <a href="{{ url_for('.reports',kind='students') }}">Student activity CSV</a>
+</div>
+{% endif %}
+{% macro entry(e) %}
+  <article class="entry">
+    <time datetime="{{ e.event_date }}"><b>{{ e.event_date.strftime('%d') }}</b>{{ e.event_date.strftime('%b %Y') }}</time>
+    <div class="info">
+      <span class="tag {{ e.status }}">{{ e.status|capitalize }}</span>
+      <h2><a href="{{ url_for('.event_details',event_id=e.event_id) }}">{{ e.title }}</a></h2>
+      <div>{{ e.event_time|clock }} · {{ e.location }}</div>
+      {% if e.can_manage %}<p>{{ e.organizer_name or 'Campus administration' }} · {{ e.enrolled }} registered{% if e.max_participants %} / {{ e.max_participants }}{% endif %}</p>
+      {% elif view=='student' and e.joined %}<p>Attendance · {{ attendance[e.attendance] }}</p>
+      {% else %}<p>{{ e.description|truncate(135) }}</p>{% endif %}
+    </div>
+    <div class="side">
+      {% if e.can_manage %}
+        <a href="{{ url_for('.participants',event_id=e.event_id) }}">Participants</a>
+        {% if e.status!='archived' %}<a href="{{ url_for('.event_form',event_id=e.event_id) }}">Edit event</a>{% endif %}
+      {% else %}
+        <strong>{{ e.reason if e.reason else (e.remaining|string + (' seat left' if e.remaining==1 else ' seats left')) }}</strong>
+        {% if g.user and g.user.role=='student' and not e.reason %}<a class="button" href="{{ url_for('.register_event',event_id=e.event_id) }}">Register</a>
+        {% else %}<a href="{{ url_for('.event_details',event_id=e.event_id) }}">View details →</a>{% endif %}
+      {% endif %}
+    </div>
+  </article>
+{% endmacro %}
+{% if events or not suggestions %}
+<form class="filters" method="get">
+  <label>Search events<input name="q" maxlength="150" placeholder="Title or location" value="{{ g.query }}"></label>
+  <label>Status<select name="status"><option value="">All statuses</option>
+    {% for s in statuses %}<option value="{{ s }}" {% if request.args.status==s %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+  </select></label>
+  <label>Sort by<select name="sort"><option value="earliest">Earliest first</option><option value="latest" {% if request.args.sort=='latest' %}selected{% endif %}>Latest first</option></select></label>
+  <button>Apply</button><a href="{{ request.path }}">Reset</a>
+</form>
+<section class="list" aria-label="{{ 'Your registrations' if view=='student' else 'Events' }}">
+  {% for e in events %}
+  {{ entry(e) }}
+  {% else %}
+  <div class="empty"><h2>No events found</h2>
+    {% if g.query or request.args.get('status') or g.page>1 %}<a href="{{ request.path }}">Clear filters</a>
+    {% elif view=='student' %}<p>Your registrations will appear here.</p>
+    {% elif staff %}<p>Add your first event to get started.</p>
+    {% else %}<p>Check back when new dates are announced.</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{{ pager() }}
+{% else %}
+<p class="notice">You haven’t registered for any events yet. Choose an event below to reserve a seat.</p>
+{% endif %}
+{% if suggestions %}
+<section class="suggestions" aria-label="Open for registration">
+  <h2>Open for registration</h2>
+  <div class="list">
+    {% for e in suggestions %}{{ entry(e) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

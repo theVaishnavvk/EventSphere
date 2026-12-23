@@ -1,0 +1,152 @@
+:root {
+  --ink:#133145; --muted:#486171; --paper:#f7f8f5; --line:#d4dfdd;
+  --teal:#075e57; --accent:#934017; --serif:Georgia,"Times New Roman",serif;
+}
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); font:1rem/1.55 "Segoe UI",Arial,sans-serif; background:var(--paper); overflow-wrap:anywhere }
+.wrap { width:min(1110px,91%); margin:auto }
+main { padding:2.4rem 0 4rem; min-height:78vh }
+a { color:var(--teal); text-underline-offset:4px; font-weight:600 }
+a:hover { color:var(--accent) }
+:focus-visible { outline:3px solid #b35209; outline-offset:4px }
+.skip { position:fixed; top:-8rem; padding:1rem; background:white }
+.skip:focus { top:.5rem; left:.5rem; z-index:2 }
+header { background:white; border-bottom:1px solid var(--line) }
+.bar,nav,.brand,.heading,.actions,footer,.filters,.entry,.stats {
+  display:flex; align-items:center; gap:1rem; flex-wrap:wrap
+}
+.bar,footer,.heading { justify-content:space-between }
+.bar { padding:1rem 0 }
+.brand { gap:.65rem; color:var(--ink); font:bold 1.5rem var(--serif) }
+.brand svg { color:var(--teal) }
+header a { text-decoration:none }
+nav { gap:1.55rem }
+footer { padding:1.25rem 0; border-top:1px solid var(--line); color:var(--muted); font-size:.92rem }
+h1,h2,p,dl,dd { margin:0 }
+h1,h2 { font:600 clamp(2rem,4vw,3rem)/1.13 var(--serif); letter-spacing:-.035em }
+h2 { font-size:1.55rem; letter-spacing:-.02em }
+h2 a { color:var(--ink); text-decoration:none }
+h2 a:hover,header nav a:not(.button):hover { text-decoration:underline }
+p { margin:.55rem 0; color:var(--muted) }
+.eyebrow,time,.tag { font-size:.78rem; text-transform:uppercase; letter-spacing:.1em; font-weight:700; color:var(--teal) }
+.eyebrow { margin-bottom:.6rem }
+.heading { margin:1rem 0 1.7rem }
+.hero { margin-top:0; padding:2.5rem; background:#e2f0eb url(../campus.svg) no-repeat right 3% bottom 12% / 44% auto; border-radius:14px }
+.hero h1 { font-size:clamp(2.15rem,4.6vw,3.65rem) }
+.hero div { max-width:55% }
+.hero .eyebrow { color:#884017 }
+.hero p { font-size:1.08rem }
+button,.button {
+  font:600 .96rem/1.3 "Segoe UI",Arial,sans-serif; background:var(--teal); color:white; border:1px solid transparent;
+  border-radius:7px; text-decoration:none; padding:.72rem 1.1rem; cursor:pointer; display:inline-block; text-align:center
+}
+button:hover,.button:hover { background:#123f3d; color:white }
+.outline,.danger { background:white; border-color:#9ebcb4; color:var(--teal) }
+.danger { color:#952d1e; border-color:#cda59f }
+.danger:hover { background:#952d1e }
+label { display:block; color:var(--ink); font-weight:600; font-size:.91rem; min-width:0 }
+input,textarea,select {
+  display:block; margin-top:.32rem; border:1px solid #9fafaF; border-radius:6px; min-width:0;
+  background:white; font:400 1rem/1.4 "Segoe UI",Arial,sans-serif; color:var(--ink); padding:.6rem .75rem; width:100%
+}
+input,select { height:45px }
+input[type=hidden],[hidden] { display:none }
+textarea { resize:vertical }
+.filters { align-items:flex-end; margin:1.65rem 0 }
+.filters label { flex:1 1 9rem }
+.filters label:first-child { flex:3 1 15rem }
+.filters a { padding:.6rem }
+.list,.panel,.stats,.scroll { border:1px solid var(--line); border-radius:12px; background:white }
+.suggestions > h2 { margin:2rem 0 1rem; font-size:1.85rem }
+.entry { flex-wrap:nowrap; padding:1.55rem 2rem; gap:1.85rem }
+.entry+.entry { border-top:1px solid var(--line) }
+.entry time { flex:none; width:95px; padding-right:1.3rem; border-right:1px solid var(--line); letter-spacing:.04em; text-align:center }
+time b { display:block; font:600 2.65rem/1.1 var(--serif); color:var(--ink) }
+.info { flex:1; min-width:0; color:var(--muted) }
+.info h2 { margin:.4rem 0 }
+.info p { margin:.2rem 0 0; font-size:.94rem }
+.tag { font-size:.7rem; letter-spacing:.05em; border-radius:4px; background:#e3efe9; padding:.25rem .45rem }
+.cancelled { color:#942f21; background:#fff0eb }
+.completed,.archived { color:#425064; background:#e6ebf3 }
+.ongoing { color:#81480a; background:#ffefcb }
+.side { display:grid; justify-items:end; gap:.6rem; font-size:.96rem }
+.stats { align-items:stretch; margin:1.3rem 0; padding:1.35rem; gap:1.5rem }
+.stats div { flex:1 1 100px; padding-left:1rem; border-left:3px solid #c2dfd4; color:var(--muted) }
+.stats dd { color:var(--ink); font:600 2rem var(--serif) }
+.actions { margin:1rem 0 }
+.pager { justify-content:center }
+.empty { padding:3.5rem 1rem; text-align:center }
+.notice { padding:1rem; margin:0 0 1rem; color:#124738; background:#deefe7; border-left:4px solid var(--teal) }
+.error { color:#912d22; background:#ffe9e3; border-color:currentColor }
+.panel { padding:clamp(1.25rem,4vw,2.3rem); margin:0 auto }
+.narrow { max-width:490px }
+.panel h1 { font-size:2.15rem }
+.panel p { margin:1rem 0 }
+.editor { max-width:760px }
+.profile-heading,.photo-picker { display:flex; align-items:center; gap:1.4rem; min-width:0 }
+.photo-picker { background:#e2f0eb; padding:1.15rem; border-radius:10px }
+.photo-picker > div,.profile-heading > div { min-width:0; flex:1 }
+.portrait { flex:none; display:grid; place-items:center; width:96px; height:96px; border-radius:50%;
+  object-fit:cover; color:white; background:var(--teal); font:600 2.6rem var(--serif) }
+.photo-picker input[type=file] { padding:.45rem; height:auto; font-size:.9rem }
+.remove-photo { display:flex; align-items:center; gap:.5rem; margin-top:.5rem; cursor:pointer }
+.remove-photo input { width:1.1rem; height:1.1rem; margin:0; accent-color:var(--teal) }
+.profile h2 { padding-top:1.25rem; border-top:1px solid var(--line) }
+.profile .actions { margin:0 }
+.stack,.grid,.details,.spec { display:grid; gap:1.2rem; margin:1.6rem 0 1rem }
+.grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.wide { grid-column:1 / -1 }
+small { color:var(--muted); margin-top:-.95rem }
+.details { grid-template-columns:minmax(0,1.6fr) minmax(295px,1fr); gap:3rem; align-items:start }
+.details h1 { margin:1rem 0 }
+.description { white-space:pre-line }
+.spec { grid-template-columns:auto 1fr; border-top:1px solid var(--line); padding:1.4rem 0 }
+.spec dt { color:var(--muted) }
+.spec dd { font-weight:600 }
+aside.panel { width:100% }
+progress { width:100%; accent-color:var(--teal) }
+.scroll { overflow:auto }
+table { width:100%; min-width:740px; border-collapse:collapse; text-align:left; font-size:.94rem }
+th,td { padding:1rem; border-bottom:1px solid var(--line) }
+th { background:#e9f1ee }
+td { max-width:19rem }
+td .actions { margin:0; gap:.4rem }
+td button { padding:.6rem .8rem }
+@media(min-width:681px) and (max-width:900px){
+  .filters { gap:.7rem }
+  .filters label:first-child { flex-basis:10rem }
+  .filters label { flex-basis:7.5rem }
+  .filters a { padding:.6rem .2rem }
+}
+@media(max-width:850px){
+  .hero { padding:1.7rem }
+  .bar,nav { gap:1rem }
+  .entry { padding:1.35rem; gap:1rem }
+  .details { gap:1.5rem }
+}
+@media(max-width:680px){
+  main { padding:1.4rem 0 2.6rem }
+  .bar { justify-content:center }
+  .bar nav { width:100%; justify-content:center; font-size:.9rem; gap:.9rem }
+  nav .button,nav button { font-size:.89rem; padding:.62rem .75rem }
+  .hero { padding:1.45rem 1.25rem 34vw; background-size:82% auto; background-position:center bottom }
+  .hero div { max-width:100% }
+  .hero p { font-size:.96rem }
+  .filters { gap:.7rem }
+  .filters label:first-child { flex-basis:100% }
+  .filters label { flex-basis:42% }
+  .filters button { flex:1 1 55% }
+  .entry { display:grid; grid-template-columns:60px minmax(0,1fr); align-items:start; gap:1rem; padding:1.1rem .85rem }
+  .entry time { width:60px; font-size:.72rem; padding-right:.65rem }
+  time b { font-size:2rem }
+  .side { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center }
+  .grid,.details { grid-template-columns:minmax(0,1fr) }
+  .photo-picker,.profile-heading { flex-direction:column; align-items:start; gap:.8rem }
+  .photo-picker > div,.profile-heading > div { width:100% }
+  .student-details { grid-template-columns:minmax(0,1fr); gap:.15rem }
+  .student-details dd { margin-bottom:.75rem }
+  .stats { padding:1rem; gap:1rem }
+  .stats div { padding-left:.65rem }
+  .reports { display:grid; gap:.4rem }
+  h2 { font-size:1.35rem }
+}

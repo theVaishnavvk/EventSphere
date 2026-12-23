@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% set heading = {'login':'Sign in','register':'Student registration','new':'Create account'}[mode] %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <div class="eyebrow">{{ 'Administration' if mode=='new' else 'Campus events' }}</div>
+  <h1>{{ heading }}</h1>
+  <form class="stack" method="post">
+    {{ token() }}
+    {% if mode!='login' %}<label>Full name<input name="name" autocomplete="name" maxlength="100" value="{{ request.form.name }}" required></label>{% endif %}
+    <label>Email address<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ request.form.email }}" required></label>
+    {% if mode!='register' %}
+    <label>Role<select name="role">
+      {% for r in dashboards %}<option value="{{ r }}" {% if request.form.role==r %}selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}
+    </select></label>
+    {% endif %}
+    {% if mode=='new' %}<label id="department">Organizer department (optional)<input name="department" maxlength="100" value="{{ request.form.department }}"></label>{% endif %}
+    <label>Password<input type="password" name="password" autocomplete="{{ 'current-password' if mode=='login' else 'new-password' }}" maxlength="128" {% if mode!='login' %}minlength="10"{% endif %} required></label>
+    {% if mode!='login' %}
+      <small>Use 10 to 128 characters.</small>
+      <label>Confirm password<input type="password" name="confirm_password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+    {% endif %}
+    <button>{{ 'Sign in' if mode=='login' else 'Create account' }}</button>
+  </form>
+  {% if mode=='login' %}<p>New student? <a href="{{ url_for('.register') }}">Create an account</a></p>
+  {% elif mode=='register' %}<p>Already registered? <a href="{{ url_for('.login') }}">Sign in</a></p>
+  {% else %}<a href="{{ url_for('.users') }}">Back to accounts</a>{% endif %}
+</section>
+{% endblock %}

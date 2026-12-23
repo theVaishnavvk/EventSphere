@@ -1,0 +1,60 @@
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+.flaskenv
+.my.cnf
+*.pem
+*.key
+*.p12
+*.pfx
+.private/
+
+# Python environments, tests and build output
+.venv*/
+venv/
+.qa/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.py[cod]
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+*.egg-info/
+test-results/
+playwright-report/
+
+# Local data, exports and backups. Keep the schema in version control.
+*.sql
+!/database/schema.sql
+*.sql.gz
+*.dump
+*.db
+*.sqlite*
+*.csv
+*.xlsx
+*.zip
+*.bak
+*.log
+uploads/
+instance/
+backups/
+
+# Private installation notes, reports and one-off legacy importer
+/College_Event_Management_System_Audit_Report.md
+/FINAL_REPORT.md
+/PLAN.md
+/TEST_RESULTS.md
+/TEST_RUN.txt
+/migrate.py
+
+# Editor and OS files
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

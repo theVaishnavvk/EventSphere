@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% set heading = 'Edit event' if event else 'Add event' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<section class="panel editor">
+  <h1>{{ heading }}</h1>
+  <p>Choose Upcoming and a future start time to open student registration. Registration closes when the event starts or all seats are taken.</p>
+  <form method="post" class="grid">
+    {{ token() }}
+    <label class="wide">Event title<input name="title" value="{{ request.form.get('title', event.title) }}" maxlength="150" required></label>
+    <label>Date<input name="date" type="date" value="{{ request.form.get('date',event.event_date) }}" required></label>
+    <label>Start time (IST)<input name="time" type="time" value="{{ request.form.get('time',event.event_time|clock(true) if event else '') }}" required></label>
+    <label>Location<input name="location" value="{{ request.form.get('location',event.location) }}" maxlength="150" required></label>
+    <label>Capacity<input type="number" min="{{ event.enrolled or 1 }}" max="2147483647" name="max_participants" value="{{ request.form.get('max_participants',event.max_participants) }}" required></label>
+    <label>Status<select name="status" required>
+      {% for s in statuses %}<option value="{{ s }}" {% if request.form.get('status',event.status)==s %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+    </select></label>
+    {% if g.user.role=='admin' %}
+    <label>Organizer<select name="organizer_id">
+      {% if event.organizer_id and event.organizer_id not in organizers|map(attribute='user_id')|list %}
+        <option disabled selected value="">Inactive organizer — choose another or unassign</option>
+      {% endif %}
+      <option value="">Campus administration</option>
+      {% for o in organizers %}<option value="{{ o.user_id }}" {% if request.form.get('organizer_id',event.organizer_id)|string==o.user_id|string %}selected{% endif %}>{{ o.name }} · {{ o.email }}</option>{% endfor %}
+    </select></label>
+    {% endif %}
+    <label class="wide">Description (optional)<textarea rows="5" name="description" maxlength="5000">{{ request.form.get('description',event.description) }}</textarea></label>
+    <div class="actions wide"><button>{{ 'Save changes' if event else 'Create event' }}</button>
+      <a href="{{ url_for('.' + dashboards[g.user.role]) }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Participants · {{ event.title }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('.' + dashboards[g.user.role]) }}">← Dashboard</a>
+<div class="heading"><div><div class="eyebrow">Participants</div><h1>{{ event.title }}</h1>
+  <p>{{ event.event_date.strftime('%d %b %Y') }} · {{ event.event_time|clock }} · {{ event.location }}</p></div>
+  <a class="button" href="{{ url_for('.export_participants',event_id=event.event_id) }}">Export CSV</a>
+</div>
+<dl class="stats">{% for k,v in counts.items() %}<div><dt>{{ k|capitalize }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
+{% if people %}
+<div class="scroll" tabindex="0" role="region" aria-label="Student attendance">
+<table><thead><tr><th>Student</th><th>Registered</th><th>Attendance</th><th>Mark attendance</th>{% if g.user.role=='admin' %}<th>Registration</th>{% endif %}</tr></thead>
+<tbody>{% for p in people %}<tr>
+  <td><a href="{{ url_for('.student_details',student_id=p.student_id) }}">{{ p.name }}</a><br>{{ p.email }}
+    {% if p.phone %}<br><a href="tel:{{ p.phone }}">{{ p.phone }}</a>{% endif %}
+  </td><td>{{ p.registered_at.strftime('%d %b %Y, %H:%M') }}</td>
+  <td>{{ attendance[p.attendance] }}</td><td>
+  <div class="actions">{% for state,text in [('1','Present'),('0','Absent'),('clear','Clear')] %}
+    <form method="post" action="{{ url_for('.mark_attendance',event_id=event.event_id,student_id=p.student_id,status=state,page=g.page) }}">
+      {{ token() }}<button class="outline" aria-label="{{ text }} for {{ p.name }}">{{ text }}</button>
+    </form>
+  {% endfor %}</div></td>
+  {% if g.user.role=='admin' %}<td>
+    <form method="post" action="{{ url_for('.remove',event_id=event.event_id,student_id=p.student_id) }}" data-confirm="Remove {{ p.name }} and their attendance record?">
+      {{ token() }}<button class="danger">Remove</button>
+    </form>
+  </td>{% endif %}
+</tr>{% endfor %}</tbody></table>
+</div>
+{% else %}<div class="empty">No registrations on this page.</div>{% endif %}
+{{ pager() }}
+{% endblock %}

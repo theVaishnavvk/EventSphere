@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Campus events{% endblock %} · College Event Management</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script defer src="{{ url_for('static', filename='js/script.js') }}"></script>
+</head>
+<body>
+{% macro token() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% macro pager() %}
+  {% if g.more or g.page > 1 %}
+  <nav class="actions pager" aria-label="Pagination">
+    {% if g.page > 1 %}<a href="{{ page_url(g.page-1) }}">Previous</a>{% endif %}
+    Page {{ g.page }}
+    {% if g.more %}<a href="{{ page_url(g.page+1) }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+{% endmacro %}
+<a class="skip" href="#content">Skip to content</a>
+<header><div class="wrap bar">
+  <a class="brand" href="{{ url_for('site.home') }}">
+    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M2 12 16 4l14 8H2Zm3 3h22M7 15v10m6-10v10m6-10v10m6-10v10M4 25h24M2 29h28"/>
+    </svg>Campus Events
+  </a>
+  <nav aria-label="Main">
+    <a href="{{ url_for('site.home') }}">Explore</a>
+    <a href="{{ url_for('site.about') }}">About</a>
+    {% if g.user %}
+      <a href="{{ url_for('site.' + dashboards[g.user.role]) }}">{{ 'My Events' if g.user.role=='student' else 'Dashboard' }}</a>
+      {% if g.user.role=='student' %}<a href="{{ url_for('site.profile') }}">Profile</a>{% endif %}
+      {% if g.user.role=='admin' %}<a href="{{ url_for('site.users') }}">Accounts</a>{% endif %}
+      <form method="post" action="{{ url_for('site.logout') }}">{{ token() }}<button class="outline">Sign out</button></form>
+    {% else %}
+      <a href="{{ url_for('site.login') }}">Sign in</a>
+      <a class="button" href="{{ url_for('site.register') }}">Join as student</a>
+    {% endif %}
+  </nav>
+</div></header>
+<main class="wrap" id="content">
+  {% for kind, message in get_flashed_messages(with_categories=true) %}
+    <p class="notice {{ kind }}" role="alert">{{ message }}</p>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="wrap">College Event Management System <span>All times in IST</span></footer>
+</body></html>

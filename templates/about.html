@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}About Us{% endblock %}
+{% block content %}
+<section class="heading hero">
+  <div>
+    <h1>About Us</h1>
+    <p>The <strong>College Event Management System</strong> is a centralized platform designed to simplify the way campus events are organized, managed, and experienced. It connects students, organizers, and administrators, making event discovery, registration, participant management, and attendance tracking seamless and efficient.</p>
+  </div>
+</section>
+<div class="panel">
+  <p>Our goal is to reduce paperwork, simplify administrative tasks, and encourage active student participation in campus activities. By bringing everything together in one digital platform, we make college events more accessible, organized, and engaging.</p>
+  <p><strong>Discover. Participate. Connect.</strong></p>
+  <a class="button" href="{{ url_for('.home') }}">Explore events</a>
+</div>
+{% endblock %}

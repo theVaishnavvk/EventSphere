@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}{{ event.title }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('.home') }}">← Explore events</a>
+<div class="details">
+  <section>
+    <span class="tag {{ event.status }}">{{ event.status|capitalize }}</span>
+    <h1>{{ event.title }}</h1>
+    <p class="description">{{ event.description }}</p>
+    <dl class="spec">
+      <dt>Date</dt><dd>{{ event.event_date.strftime('%A, %d %B %Y') }}</dd>
+      <dt>Start time</dt><dd>{{ event.event_time|clock }}</dd>
+      <dt>Location</dt><dd>{{ event.location }}</dd>
+      <dt>Organizer</dt><dd>{{ event.organizer_name or 'Campus administration' }}</dd>
+      <dt>Created by</dt><dd>{{ event.creator_role|capitalize }}</dd>
+    </dl>
+  </section>
+  <aside class="panel">
+    <h2>{{ 'Confirm registration' if confirm else 'Registration' }}</h2>
+    <p>{{ event.enrolled }} registered · Capacity {{ event.max_participants or 'unknown' }}</p>
+    {% if event.max_participants %}
+    <progress aria-label="Seats taken" max="{{ event.max_participants }}" value="{{ event.enrolled }}"></progress>
+    <p>{{ event.remaining }} seats remaining</p>
+    {% endif %}
+    {% if confirm %}
+      <p>Reserve a seat for {{ g.user.name }}?</p>
+      <form method="post" class="actions">{{ token() }}<button>Confirm registration</button>
+        <a href="{{ url_for('.event_details',event_id=event.event_id) }}">Cancel</a>
+      </form>
+    {% elif event.reason %}<strong>{{ event.reason }}</strong>
+    {% elif not g.user %}<a class="button" href="{{ url_for('.login') }}">Sign in to register</a>
+    {% elif g.user.role=='student' %}<a class="button" href="{{ url_for('.register_event',event_id=event.event_id) }}">Register</a>{% endif %}
+    {% if event.can_manage %}
+      <div class="actions">
+        <a href="{{ url_for('.participants',event_id=event.event_id) }}">Participants</a>
+        {% if event.status!='archived' %}<a href="{{ url_for('.event_form',event_id=event.event_id) }}">Edit event</a>{% endif %}
+      </div>
+      {% if g.user.role=='admin' %}
+        <form method="post" action="{{ url_for('.delete_event',event_id=event.event_id) }}" data-confirm="Permanently delete this event and all {{ event.enrolled }} registrations?">
+          {{ token() }}<button class="danger">Delete event</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
