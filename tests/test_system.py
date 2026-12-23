@@ -19,11 +19,13 @@ def test_install_and_empty(campus):
     assert len(c.sql("SHOW TABLES")) == 5
     assert c.scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'") == 5
     guest = c.app.test_client()
-    assert b"No events found" in guest.get("/").data
+    home = guest.get("/").data
+    assert b"Sample events" in home and b"No events found" not in home
+    assert c.scalar("SELECT COUNT(*) FROM events") == 0
     assert not c.app.debug
     for asset in ("css/style.css", "js/script.js", "campus.svg"):
         assert guest.get("/static/" + asset).status_code == 200
-    assert len(list(c.app.url_map.iter_rules())) == 25
+    assert len(list(c.app.url_map.iter_rules())) == 26
 
 
 def test_auth(campus):

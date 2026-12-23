@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% set heading = {'home':'Campus calendar', 'admin':'Admin dashboard', 'organizer':'Organizer dashboard', 'student':'My Events'}[view] %}
-{% block title %}{{ heading }}{% endblock %}
+{% block title %}{{ 'EventSphere' if view=='home' else heading }}{% endblock %}
 {% block content %}
 {% set staff = g.user and g.user.role in ['admin','organizer'] %}
 <section class="heading {{ 'hero' if view=='home' }}">
@@ -33,18 +33,25 @@
 </div>
 {% endif %}
 {% macro entry(e) %}
+  {% set details = url_for('.sample_details', slug=e.slug) if e.slug else url_for('.event_details',event_id=e.event_id) %}
   <article class="entry">
     <time datetime="{{ e.event_date }}"><b>{{ e.event_date.strftime('%d') }}</b>{{ e.event_date.strftime('%b %Y') }}</time>
     <div class="info">
       <span class="tag {{ e.status }}">{{ e.status|capitalize }}</span>
-      <h2><a href="{{ url_for('.event_details',event_id=e.event_id) }}">{{ e.title }}</a></h2>
+      <h2><a href="{{ details }}">{{ e.title }}</a></h2>
       <div>{{ e.event_time|clock }} · {{ e.location }}</div>
       {% if e.can_manage %}<p>{{ e.organizer_name or 'Campus administration' }} · {{ e.enrolled }} registered{% if e.max_participants %} / {{ e.max_participants }}{% endif %}</p>
       {% elif view=='student' and e.joined %}<p>Attendance · {{ attendance[e.attendance] }}</p>
       {% else %}<p>{{ e.description|truncate(135) }}</p>{% endif %}
+      {% if view=='home' and not e.can_manage %}
+        <p><strong>{{ e.enrolled }} confirmed</strong>{% if e.status=='cancelled' %} before cancellation{% endif %}{% if e.applicants %} · {{ e.applicants }} applicants awaiting review{% endif %}{% if e.attended %} · {{ e.attended }} attended{% endif %}</p>
+      {% endif %}
     </div>
     <div class="side">
-      {% if e.can_manage %}
+      {% if e.slug %}
+        <strong>{{ e.max_participants }} seats</strong>
+        <a href="{{ details }}">View details →</a>
+      {% elif e.can_manage %}
         <a href="{{ url_for('.participants',event_id=e.event_id) }}">Participants</a>
         {% if e.status!='archived' %}<a href="{{ url_for('.event_form',event_id=e.event_id) }}">Edit event</a>{% endif %}
       {% else %}
@@ -64,6 +71,7 @@
   <label>Sort by<select name="sort"><option value="earliest">Earliest first</option><option value="latest" {% if request.args.sort=='latest' %}selected{% endif %}>Latest first</option></select></label>
   <button>Apply</button><a href="{{ request.path }}">Reset</a>
 </form>
+{% if events or not samples %}
 <section class="list" aria-label="{{ 'Your registrations' if view=='student' else 'Events' }}">
   {% for e in events %}
   {{ entry(e) }}
@@ -77,6 +85,15 @@
   {% endfor %}
 </section>
 {{ pager() }}
+{% endif %}
+{% if samples %}
+<section class="suggestions" aria-label="Sample events">
+  <h2>Sample events</h2>
+  <div class="list">
+    {% for e in samples %}{{ entry(e) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
 {% else %}
 <p class="notice">You haven’t registered for any events yet. Choose an event below to reserve a seat.</p>
 {% endif %}

@@ -41,4 +41,5 @@ def test_load(campus):
     soup=BeautifulSoup(a.get("/?status=upcoming&_external=1&endpoint=bad").data,"html.parser")
     assert soup.select_one(".pager a")["href"]=="/?page=2&status=upcoming"
     assert b"Talk 999" in a.get("/?q=Talk+999&status=upcoming").data
-    assert b"No events found" in a.get("/?status=ongoing").data
+    ongoing = a.get("/?status=ongoing").data
+    assert b"Campus Hackathon" in ongoing and b"Talk " not in ongoing

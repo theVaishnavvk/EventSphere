@@ -20,7 +20,7 @@ def test_demo_calendar(campus):
     admin, organizer, other, student = [c.login(uid) for uid in (1, 2, 3, 4)]
     for client, count in [(admin, 6), (organizer, 3), (other, 0), (student, 0), (c.app.test_client(), 0)]:
         calendar = BeautifulSoup(client.get("/").data, "html.parser")
-        assert len(calendar.select("article")) == 6
+        assert len(calendar.select('[aria-label="Events"] article')) == 6
         assert len(calendar.select('a[href="/add_event"]')) == int(client in (admin, organizer, other))
         for action in ("edit_event", "participants"):
             assert len(calendar.select(f'a[href^="/{action}/"]')) == count
@@ -45,3 +45,28 @@ def test_demo_calendar(campus):
     assert len(page.select('[aria-label="Your registrations"] article')) == 2
     assert [a.text for a in page.select(".suggestions article h2 a")] == [e["title"] for e in events[3:]]
     assert b"Open for registration" not in student.get("/my_events?status=completed").data
+
+
+def test_public_examples(campus):
+    c = campus
+    guest = c.app.test_client()
+    page = BeautifulSoup(guest.get("/").data, "html.parser")
+    assert page.select_one(".brand").get_text(strip=True) == "EventSphere"
+    assert page.title.text.startswith("EventSphere")
+    examples = page.select('[aria-label="Sample events"] article')
+    assert {e.select_one(".tag").text for e in examples} == {"Upcoming", "Ongoing", "Completed", "Cancelled"}
+    assert all("confirmed" in e.text for e in examples)
+    dates = [e.time["datetime"] for e in examples]
+    assert dates == sorted(dates)
+    for item in examples:
+        detail = guest.get(item.h2.a["href"])
+        assert detail.status_code == 200 and b"Sample event" in detail.data
+        assert b"/register_event/" not in detail.data
+    assert guest.get("/sample_events/unknown").status_code == 404
+    for status in ("upcoming", "ongoing", "completed", "cancelled"):
+        results = BeautifulSoup(guest.get("/?status=" + status).data, "html.parser")
+        assert {tag.text.lower() for tag in results.select("article .tag")} == {status}
+    auditions = guest.get("/?q=black+box").data
+    assert b"21 confirmed" in auditions and b"15 applicants awaiting review" in auditions
+    assert b"Sample events" not in guest.get("/?q=nonexistent-room").data
+    assert b"Sample events" not in c.login().get("/admin_dashboard").data

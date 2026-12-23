@@ -5,6 +5,7 @@
 <div class="details">
   <section>
     <span class="tag {{ event.status }}">{{ event.status|capitalize }}</span>
+    {% if event.slug %}<span class="eyebrow">Sample event</span>{% endif %}
     <h1>{{ event.title }}</h1>
     <p class="description">{{ event.description }}</p>
     <dl class="spec">
@@ -12,10 +13,18 @@
       <dt>Start time</dt><dd>{{ event.event_time|clock }}</dd>
       <dt>Location</dt><dd>{{ event.location }}</dd>
       <dt>Organizer</dt><dd>{{ event.organizer_name or 'Campus administration' }}</dd>
-      <dt>Created by</dt><dd>{{ event.creator_role|capitalize }}</dd>
+      {% if not event.slug %}<dt>Created by</dt><dd>{{ event.creator_role|capitalize }}</dd>{% endif %}
     </dl>
   </section>
   <aside class="panel">
+    {% if event.slug %}
+    <h2>Participants</h2>
+    <p>{{ event.enrolled }} confirmed{% if event.status=='cancelled' %} before cancellation{% endif %} · Capacity {{ event.max_participants }}</p>
+    <progress aria-label="Confirmed seats" max="{{ event.max_participants }}" value="{{ event.enrolled }}"></progress>
+    {% if event.applicants %}<p>{{ event.applicants }} applicants awaiting review. Only confirmed participants count toward capacity.</p>{% endif %}
+    {% if event.attended %}<p>{{ event.attended }} attended</p>{% endif %}
+    <p>This sample event is for viewing only.</p>
+    {% else %}
     <h2>{{ 'Confirm registration' if confirm else 'Registration' }}</h2>
     <p>{{ event.enrolled }} registered · Capacity {{ event.max_participants or 'unknown' }}</p>
     {% if event.max_participants %}
@@ -40,6 +49,7 @@
           {{ token() }}<button class="danger">Delete event</button>
         </form>
       {% endif %}
+    {% endif %}
     {% endif %}
   </aside>
 </div>

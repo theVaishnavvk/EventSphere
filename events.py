@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time, timedelta, timezone
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 from mysql.connector import IntegrityError
@@ -7,6 +7,51 @@ from accounts import access, dashboard, page_args, paged, site
 from db import execute, one, rows
 
 STATUSES = ("upcoming", "ongoing", "completed", "cancelled")
+
+# Read-only examples have slugs, never database IDs or registration actions.
+SAMPLES = {
+    "campus-hackathon": dict(
+        title="24-Hour Campus Hackathon", status="ongoing", days=0, event_time=time(0),
+        location="Innovation Lab", organizer_name="Coding Club",
+        description="Teams are building tools for campus life. Stop by the lab for prototype demos at 8 PM.",
+        max_participants=80, enrolled=72),
+    "theatre-auditions": dict(
+        title="Annual Theatre Fest Auditions", status="upcoming", days=4, event_time=time(16, 30),
+        location="Black Box Theatre", organizer_name="Dramatics Society",
+        description="Prepare a two-minute monologue in any language. The casting team will assign individual audition slots.",
+        max_participants=32, enrolled=21, applicants=15),
+    "printmaking": dict(
+        title="Block Printing Workshop", status="upcoming", days=9, event_time=time(10),
+        location="Fine Arts Studio", organizer_name="Fine Arts Club",
+        description="Carve a small stamp and print a cotton tote bag. The studio provides all tools, inks and fabric.",
+        max_participants=24, enrolled=17),
+    "quiz-finals": dict(
+        title="Interdepartmental Quiz Finals", status="completed", days=-3, event_time=time(14),
+        location="Seminar Hall B", organizer_name="Quiz Society",
+        description="Eight teams of three competed over six rounds, with a tie-breaker deciding the final score.",
+        max_participants=24, enrolled=24, attended=24),
+    "lake-walk": dict(
+        title="Lakeside Bird Walk", status="cancelled", days=2, event_time=time(6, 30),
+        location="North Gate", organizer_name="Nature Club",
+        description="The lakeside trail is closed for repairs. The club has cancelled the walk and will announce a new date.",
+        max_participants=30, enrolled=19),
+}
+
+
+def sample_event(slug):
+    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    data = SAMPLES[slug]
+    return dict(data, slug=slug, event_date=today + timedelta(days=data["days"]))
+
+
+@site.get("/sample_events/<slug>")
+@access()
+def sample_details(slug):
+    if slug not in SAMPLES:
+        abort(404)
+    return render_template("event_details.html", event=sample_event(slug))
+
+
 INSERT_EVENT = """INSERT INTO events(title,description,event_date,event_time,location,
                   max_participants,status,organizer_id,created_by) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)"""
 OPEN = "e.status='upcoming' AND e.event_date>=CURDATE() AND TIMESTAMP(e.event_date,e.event_time)>NOW()"
@@ -60,9 +105,11 @@ def listing(view):
     statuses = STATUSES + ("archived",)
     stats = {}
     suggestions = []
+    samples = []
     if view == "home":
-        statuses = STATUSES[:2]
-        filters.append(f"(({OPEN}) OR (e.status='ongoing' AND e.event_date=CURDATE()))")
+        statuses = STATUSES
+        if request.args.get("status") not in ("completed", "cancelled"):
+            filters.append(f"(({OPEN}) OR (e.status='ongoing' AND e.event_date=CURDATE()))")
     elif view == "student":
         filters.append("m.participant_id IS NOT NULL")
         if not offset and not g.query and not request.args.get("status"):
@@ -95,9 +142,15 @@ def listing(view):
         args.extend([g.query, g.query])
     where = " WHERE " + " AND ".join(filters) if filters else ""
     direction = "DESC" if request.args.get("sort") == "latest" else "ASC"
+    if view == "home" and not offset:
+        query = g.query.casefold()
+        samples = [sample_event(slug) for slug, event in SAMPLES.items()
+                   if (not status or event["status"] == status)
+                   and (query in event["title"].casefold() or query in event["location"].casefold())]
+        samples.sort(key=lambda event: event["event_date"], reverse=direction == "DESC")
     order = f" ORDER BY e.event_date {direction}, e.event_time {direction}, e.event_id LIMIT %s OFFSET %s"
     result = rows(SELECT_EVENT + where + order, (*args, limit, offset))
-    return render_template("events.html", view=view, stats=stats, statuses=statuses,
+    return render_template("events.html", view=view, stats=stats, statuses=statuses, samples=samples,
                            suggestions=[prepare_event(e) for e in suggestions],
                            events=[prepare_event(e) for e in paged(result)])
 
