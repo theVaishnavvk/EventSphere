@@ -30,7 +30,8 @@ def clock(value, form=False):
 
 
 def create_app(options=None):
-    app = Flask(__name__)
+    # Mirror the CDN's /static URLs when running Flask locally.
+    app = Flask(__name__, static_folder="public/static", static_url_path="/static")
     app.config.update(options or settings())
     app.register_blueprint(site)
     app.cli.add_command(seed_demo_events)

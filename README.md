@@ -4,7 +4,7 @@ EventSphere helps a college run an event from the first announcement to the atte
 
 ![Guest view of the campus calendar with search, date sorting and seats remaining for demo events](docs/screenshots/calendar.png)
 
-[Mobile preview](docs/screenshots/calendar-mobile.png) · [Local setup](#local-setup) · [Try the workflow](#try-the-workflow) · [Testing and contributions](CONTRIBUTING.md)
+[Mobile preview](docs/screenshots/calendar-mobile.png) · [Local setup](#local-setup) · [Deploy on Vercel](docs/vercel.md) · [Try the workflow](#try-the-workflow) · [Testing and contributions](CONTRIBUTING.md)
 
 ## What each role can do
 
@@ -19,7 +19,9 @@ All times use **India Standard Time (UTC+05:30)**. Registration closes at the st
 
 ## Stack
 
-Python and Flask render Jinja templates. MySQL stores events, registrations, accounts and profiles. Pillow processes profile photos. The browser loads the CSS, JavaScript and SVG directly from `static/`. There is no frontend build step.
+Python and Flask render Jinja templates. MySQL stores events, registrations, accounts and profiles. Pillow processes profile photos. Flask and Vercel serve the files in `public/static/` at `/static/`. There is no frontend build step.
+
+For hosted deployment, follow the [Vercel dashboard guide](docs/vercel.md). It covers managed MySQL, TLS verification, schema setup and production environment variables.
 
 ## Local setup
 
@@ -53,6 +55,7 @@ Edit your local `.env`. Put the generated value in `SECRET_KEY` and use a differ
 | `DB_HOST`, `DB_PORT` | `127.0.0.1`, `3306` for the local server. |
 | `DB_NAME` | `eventsphere` for the SQL below. |
 | `DB_USER`, `DB_PASSWORD` | `eventsphere_app` and its MySQL password. |
+| `DB_SSL_CA_B64` | Leave blank for local MySQL. Remote connections require the provider's Base64-encoded PEM CA bundle. |
 | `COOKIE_SECURE` | `0` for local HTTP. Use `1` when serving over HTTPS. |
 
 ### 3. Prepare MySQL

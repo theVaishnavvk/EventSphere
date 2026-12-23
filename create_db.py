@@ -12,12 +12,15 @@ BASE_TABLES = {"users", "organizer_profiles", "events", "participants"}
 TABLES = BASE_TABLES | {"student_profiles"}
 
 
-def initialize(options):
+def initialize(options, *, existing_database=False):
     server = options.copy()
-    name = identifier(server.pop("database"))
+    name = identifier(server["database"])
+    if not existing_database:
+        server.pop("database")
     with mysql.connector.connect(**server) as conn, conn.cursor(buffered=True) as cur:
-        cur.execute(f"CREATE DATABASE IF NOT EXISTS {name} CHARACTER SET utf8mb4")
-        cur.execute(f"USE {name}")
+        if not existing_database:
+            cur.execute(f"CREATE DATABASE IF NOT EXISTS {name} CHARACTER SET utf8mb4")
+            cur.execute(f"USE {name}")
         cur.execute("SHOW TABLES")
         existing = {row[0] for row in cur}
         if existing:
@@ -54,11 +57,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--admin", help="create the initial administrator by email")
     parser.add_argument("--setup-user", help="MySQL account with schema privileges")
+    parser.add_argument("--existing-database", action="store_true",
+                        help="Use a database already provisioned by the provider, skipping CREATE DATABASE")
     args = parser.parse_args()
     options = settings()["DB"]
     if args.setup_user:
         options.update(user=args.setup_user, password=getpass("MySQL setup password: "))
-    initialize(options)
+    initialize(options, existing_database=args.existing_database)
     if args.admin:
         from accounts import valid_email
         if not valid_email(args.admin.strip().lower()):

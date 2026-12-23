@@ -9,6 +9,9 @@
 *.p12
 *.pfx
 .private/
+.vercel/
+*.crt
+*.cer
 
 # Python environments, tests and build output
 .venv*/

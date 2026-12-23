@@ -1,0 +1,24 @@
+# Only send runtime files when deploying from a local working tree.
+/*
+!/.python-version
+!/pyproject.toml
+!/requirements.txt
+!/vercel.json
+!/wsgi.py
+!/app.py
+!/accounts.py
+!/config.py
+!/db.py
+!/demo.py
+!/events.py
+!/participants.py
+!/profiles.py
+!/templates/
+!/public/
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.sql
+**/*.csv

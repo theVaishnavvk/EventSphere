@@ -27,7 +27,9 @@ try {
 }
 ```
 
-The suite covers role permissions, concurrent registrations, profiles and photos, CSV exports, database constraints, the demo calendar, pagination and browser workflows. For a quick check of the public assets, run `node --check static/js/script.js` if Node.js is installed.
+The suite covers role permissions, concurrent registrations, profiles and photos, CSV exports, database constraints, the demo calendar, pagination and browser workflows. For a quick check of the public assets, run `node --check public/static/js/script.js` if Node.js is installed.
+
+Keep runtime pins in `pyproject.toml` and `requirements.txt` synchronized. Run `& $python -m pytest -q tests/test_deployment.py` to check the [Vercel configuration](docs/vercel.md), TLS settings and WSGI entry point without a live database.
 
 ## Send a change
 
