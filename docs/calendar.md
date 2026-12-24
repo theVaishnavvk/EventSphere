@@ -63,6 +63,23 @@ WHERE s.demo_key IS NOT NULL
 ORDER BY e.event_date, e.event_id;
 ~~~
 
+### TiDB Cloud SQL Editor option
+
+Use [upgrade_calendar.sql](../database/upgrade_calendar.sql) if the setup identity is only available in the SQL Editor. This is an alternative to the Python upgrade for a known compatible EventSphere schema. The Python command also verifies the existing table definitions before making changes.
+
+1. Complete the backup and staging checks above. Confirm the selected cluster and database match the deployed Production settings. Use the setup account. Run this read-only check first.
+
+~~~sql
+SELECT DATABASE() AS selected_database;
+SHOW TABLES;
+SELECT COUNT(*) AS accounts FROM users;
+SELECT COUNT(*) AS events_kept FROM events;
+SELECT COUNT(*) AS registrations FROM participants;
+~~~
+
+2. Confirm the original tables include `users`, `student_profiles`, `organizer_profiles`, `events` and `participants`. Stop if the installation or record totals are unexpected. Run the entire SQL file in that database. It creates only missing planner tables and inserts recognized fictional event markers. It does not grant permissions, create accounts or replace events.
+3. Check for errors, `expected_tables_present = 8` and unchanged record counts. Review demo markers as above. Verify with the restricted runtime identity and check the live calendar response below. The SQL file is excluded from the Vercel runtime.
+
 ## Checking the production database
 
 Before release, verify the configured database using the **runtime** account. The SQL Editor can show eight tables for the setup account even if the deployed app connects to a different database or lacks access. Compare the selected cluster and database with the Production settings in Vercel. Keep these values private.
@@ -123,18 +140,24 @@ Local timing does not predict cloud latency. The initial deployment of `64cb790`
 
 ### Production recovery regression
 
+**Final suite with the SQL Editor migration included — 71 passed in 120.71 seconds.** The SQL script ran twice in the same disposable five-table installation. The verifier confirmed eight tables, two unchanged event records, one registration and one fictional marker. The final 25-page check measured a 58.9 ms median and 70.7 ms maximum with stable connections.
+
 **70 passed in 123.06 seconds** on 24 December 2026. The four added cases passed alongside the original browser, database and application tests. The 25-page performance check recorded a 60.9 ms median and 117.3 ms maximum with one connection before and after. JavaScript syntax and Python dependency checks passed.
 
 The follow-up suite exercises the original five tables and checks recovery after upgrade in the same running app. It covers a missing table, simulated read denial, a missing column and an unrelated connection failure.
 
 During manual testing in an isolated MySQL database, a 14:00–16:00 Studio 1 booking blocked an overlapping 15:00 request. Temporarily renaming the schedule table reproduced missing metadata. Explore and the monthly endpoint returned 200, a student reserved a seat, and the registration appeared in My Events. Scheduling and inbox requests returned 503. Restoring the table brought back the 16:00 end time, inbox and registration marker on reload. A simultaneous Studio 2 booking succeeded. Cancelling Studio 1 produced a cancellation notice and left Studio 2 visible.
 
+### Live read-only checks
+
+After deployment of `398dadf`, the homepage, current month endpoint, About, login, sample details, planner stylesheet and script returned HTTP 200. Chrome at 1366 and 390 pixels verified month navigation, return to today, event details and page width. Manual screenshot review confirmed desktop sidebar and expanded phone layouts. December 2026 returned zero real events. January 2027 returned the saved 6 January event and only public calendar fields. The first live check reported `issue=migration` and `availability=false`, indicating a missing planner table on the deployed connection. No production writes were made by these checks.
+
 ## Files in this change
 
 | Area | Added | Updated |
 | --- | --- | --- |
 | Application | `scheduling.py`, `notifications.py` | `app.py`, `db.py`, `events.py`, `demo.py`, `participants.py`, `.vercelignore` |
-| Database | `upgrade_calendar.py` | `create_db.py`, `database/schema.sql`, `database/verify.py` |
+| Database | `upgrade_calendar.py`, `database/upgrade_calendar.sql` | `.gitignore`, `create_db.py`, `database/schema.sql`, `database/verify.py` |
 | Interface | `templates/planner.html`, `public/static/css/planner.css`, `public/static/js/planner.js` | `templates/base.html`, `templates/events.html`, `templates/event_form.html`, `templates/event_details.html` |
 | Tests | `tests/test_planner.py`, `tests/test_planner_browser.py` | `tests/conftest.py`, `tests/test_browser.py`, `tests/test_demo.py`, `tests/test_deployment.py`, `tests/test_system.py` |
 | Guides | `docs/calendar.md` | `README.md`, `docs/tidb.md`, `docs/vercel.md` |

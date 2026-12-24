@@ -8,13 +8,14 @@ import pytest
 from mysql.connector import ProgrammingError
 
 from app import create_app
-from config import identifier
+from config import ROOT, identifier
 from create_db import initialize, schema_statements, seed, PREVIOUS
 from db import transaction
 from demo import EVENTS
 
 
-def test_calendar_during_upgrade(campus):
+@pytest.mark.parametrize("method", ["python", "sql_editor"])
+def test_calendar_during_upgrade(campus, method):
     c = copy(campus)
     name = "college_event_test_" + secrets.token_hex(6)
     c.sql("CREATE DATABASE " + identifier(name))
@@ -45,7 +46,20 @@ def test_calendar_during_upgrade(campus):
     assert org.get(f"/participants/{eid}").status_code == 200
     assert c.scalar("SELECT COUNT(*) FROM events") == 2
     assert len(c.sql("SHOW TABLES")) == 5
-    initialize(c.db, existing_database=True, calendar_upgrade=True)
+    if method == "sql_editor":
+        script = (ROOT / "database/upgrade_calendar.sql").read_text(encoding="utf-8")
+        for _ in range(2):
+            with transaction(c.db) as cur:
+                for sql in script.split(";"):
+                    if sql.strip():
+                        cur.execute(sql)
+                result = cur.fetchone()
+                assert result["expected_tables_present"] == 8
+                assert result["events_kept"] == 2
+                assert result["registrations"] == result["fictional_events"] == 1
+        initialize(c.db, verify_only=True)
+    else:
+        initialize(c.db, existing_database=True, calendar_upgrade=True)
     assert guest.get(month).get_json()["availability"]
     assert student.get(month).get_json()["events"][0]["joined"]
     assert org.get("/add_event").status_code == 200

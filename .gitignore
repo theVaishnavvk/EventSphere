@@ -37,6 +37,7 @@ playwright-report/
 # Local data, exports and backups. Keep the schema in version control.
 *.sql
 !/database/schema.sql
+!/database/upgrade_calendar.sql
 *.sql.gz
 *.dump
 *.db
