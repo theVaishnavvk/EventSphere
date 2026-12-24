@@ -5,8 +5,7 @@ from getpass import getpass
 from config import settings
 from create_db import initialize
 from db import transaction
-from demo import EVENTS
-from events import SAMPLES, saved_sample_slug
+from demo import EVENTS, SAMPLES, saved_sample_slug
 
 
 def tag_examples(options, extra_ids=()):

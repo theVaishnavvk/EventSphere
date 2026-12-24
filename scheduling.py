@@ -6,7 +6,8 @@ import re
 from flask import abort, g, request, url_for
 
 from accounts import access, site
-from db import execute, one, rows
+from db import execute, one, planner_ready, rows
+from demo import is_legacy_demo
 from notifications import conflict
 
 
@@ -66,20 +67,28 @@ def month():
     first = date(year, number, 1)
     last = date(year, number, monthrange(year, number)[1])
     uid = g.user["user_id"] if g.user else 0
-    items = rows("""SELECT e.event_id,e.title,e.event_date,e.event_time,s.end_time,e.location,e.status,
+    ready = planner_ready()
+    fields = "s.end_time" if ready else "NULL AS end_time,e.description,e.max_participants"
+    join = "LEFT JOIN event_schedule s ON s.event_id=e.event_id" if ready else ""
+    real = "AND s.demo_key IS NULL" if ready else ""
+    items = rows(f"""SELECT e.event_id,e.title,e.event_date,e.event_time,{fields},e.location,e.status,
                            p.participant_id IS NOT NULL joined
-                    FROM events e LEFT JOIN event_schedule s USING(event_id)
+                    FROM events e {join}
                     LEFT JOIN participants p ON p.event_id=e.event_id AND p.student_id=%s
-                    WHERE e.event_date BETWEEN %s AND %s AND s.demo_key IS NULL
+                    WHERE e.event_date BETWEEN %s AND %s {real}
                     AND e.status IN ('upcoming','ongoing','completed')
                     ORDER BY e.event_date,e.event_time,e.event_id""", (uid, first, last))
+    if not ready:
+        items = [item for item in items if not is_legacy_demo(item)]
     for item in items:
+        item.pop("description", None)
+        item.pop("max_participants", None)
         item["date"] = item.pop("event_date").isoformat()
         for field in ("event_time", "end_time"):
             value = item[field]
             item[field] = (datetime.min + value).strftime("%H:%M") if value is not None else None
         item["url"] = url_for(".event_details", event_id=item["event_id"])
-    return {"month": arg, "events": items}
+    return {"month": arg, "events": items, "availability": ready, "issue": g.planner_issue}
 
 
 def next_event():

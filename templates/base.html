@@ -40,6 +40,7 @@
       <a href="{{ url_for('site.' + dashboards[g.user.role]) }}">{{ 'My Events' if g.user.role=='student' else 'Dashboard' }}</a>
       {% if g.user.role=='student' %}<a href="{{ url_for('site.profile') }}">Profile</a>{% endif %}
       {% if g.user.role=='admin' %}<a href="{{ url_for('site.users') }}">Accounts</a>{% endif %}
+      {% if not g.planner_issue %}
       <div class="bell" data-url="{{ url_for('site.inbox') }}" data-token="{{ csrf_token() }}">
         <button type="button" class="bell-open" aria-expanded="false" aria-controls="inbox" aria-label="Notifications">
           <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -52,6 +53,7 @@
           <p class="inbox-status" role="status">Checking for updates…</p>
         </section>
       </div>
+      {% endif %}
       <form method="post" action="{{ url_for('site.logout') }}">{{ token() }}<button class="outline">Sign out</button></form>
     {% else %}
       <a href="{{ url_for('site.login') }}">Sign in</a>

@@ -58,3 +58,22 @@ def one(sql, args=()):
 
 def rows(sql, args=()):
     return execute(sql, args).fetchall()
+
+
+def planner_ready():
+    """Check the runtime account once per request. A migration takes effect on reload."""
+    if "planner_issue" not in g:
+        try:
+            # Resolve columns and privileges without reading or locking any records.
+            rows("""SELECT s.event_id,s.end_time,s.demo_key,d.schedule_date,
+                           n.notification_id,n.audience,n.dedupe_key,n.read_at
+                    FROM event_schedule s, schedule_days d, notifications n WHERE 1=0""")
+        except mysql.connector.Error as exc:
+            issue = {1146: "migration", 1142: "access", 1143: "access", 1054: "schema"}.get(exc.errno)
+            if not issue:
+                raise
+            current_app.logger.error("Planner unavailable. MySQL error number %s", exc.errno)
+            g.planner_issue = issue
+        else:
+            g.planner_issue = None
+    return g.planner_issue is None

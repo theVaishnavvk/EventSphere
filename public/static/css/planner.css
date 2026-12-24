@@ -47,6 +47,7 @@
 [aria-pressed=true]:not(.mine) .day-dot { background:white; color:var(--teal) }
 .legend { flex-wrap:wrap; margin:.8rem 0 .4rem; color:var(--muted); font-size:.74rem }
 .legend span { display:flex; align-items:center; gap:.35rem }
+.legend span[hidden] { display:none }
 .legend span::before { content:"" }
 .legend .vacant::before { background:white; border:1px solid var(--muted) }
 .text-action,.notice-actions a { text-decoration:underline; text-underline-offset:3px; font:600 .84rem/1.5 "Segoe UI",Arial,sans-serif }

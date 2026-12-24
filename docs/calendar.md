@@ -63,6 +63,29 @@ WHERE s.demo_key IS NOT NULL
 ORDER BY e.event_date, e.event_id;
 ~~~
 
+## Checking the production database
+
+Before release, verify the configured database using the **runtime** account. The SQL Editor can show eight tables for the setup account even if the deployed app connects to a different database or lacks access. Compare the selected cluster and database with the Production settings in Vercel. Keep these values private.
+
+~~~sql
+SELECT DATABASE();
+SELECT s.event_id, s.end_time, s.demo_key, d.schedule_date,
+       n.notification_id, n.audience, n.dedupe_key, n.read_at
+FROM event_schedule s, schedule_days d, notifications n WHERE 1=0;
+~~~
+
+The second query should succeed with zero rows. Verify the app account has SELECT, INSERT, UPDATE and DELETE for this database only. Keep the setup identity separate.
+
+Request `/calendar?month=YYYY-MM` with the current month. Check that `availability` is true and `issue` is null. An HTTP 200 alone does not verify the full installation.
+
+| Issue | Action |
+| --- | --- |
+| `migration` | Check for missing tables on the exact cluster and database used by production. Follow the upgrade instructions for that installation. |
+| `access` | Have the database owner review the restricted runtime account's grants on the three added tables. |
+| `schema` | Run the read-only verifier and review any incompatible column definitions with the owner. |
+
+If the planner tables are missing or inaccessible, the app can still read the original five tables. Saved event registration, attendance, reports and month browsing continue. Original demo fixtures and known sample markers are filtered using their saved details. Edited fictional examples may be indistinguishable until metadata access returns. Staff scheduling, sample creation, notifications and availability suggestions pause. No confirmation notices are backfilled for registrations made during this interval. The next request checks access again. Reload after repair and test a booking in staging. Unrelated database errors still fail normally.
+
 ## Safe release
 
 Run the [local suite](../CONTRIBUTING.md#run-the-tests) against disposable local MySQL only. In a separate approved TiDB staging installation, repeat the booking race with two organizers, registration, reminder, permission and CSV checks. Confirm only one overlapping reservation succeeds. Verify the Preview environment uses isolated credentials and synthetic data.
@@ -96,13 +119,21 @@ Used interactive Flask client requests against isolated synthetic data and visua
 4. Verified the student received HTTP 403 for the roster while the admin received HTTP 200.
 5. Verified the local installation kept 6 accounts, 9 events and 6 registrations after upgrade. Six seed events were tagged. Schema verification passed. The running local homepage, About page, December calendar response, planner CSS and JavaScript returned HTTP 200.
 
-No real TiDB migration, GitHub push or Vercel deployment was performed. Local timing does not predict cloud latency.
+Local timing does not predict cloud latency. The initial deployment of `64cb790` built successfully but returned HTTP 503 for the homepage and monthly schedule. The operator reported eight tables in the SQL Editor. Verification of the application account is a separate check.
+
+### Production recovery regression
+
+**70 passed in 123.06 seconds** on 24 December 2026. The four added cases passed alongside the original browser, database and application tests. The 25-page performance check recorded a 60.9 ms median and 117.3 ms maximum with one connection before and after. JavaScript syntax and Python dependency checks passed.
+
+The follow-up suite exercises the original five tables and checks recovery after upgrade in the same running app. It covers a missing table, simulated read denial, a missing column and an unrelated connection failure.
+
+During manual testing in an isolated MySQL database, a 14:00–16:00 Studio 1 booking blocked an overlapping 15:00 request. Temporarily renaming the schedule table reproduced missing metadata. Explore and the monthly endpoint returned 200, a student reserved a seat, and the registration appeared in My Events. Scheduling and inbox requests returned 503. Restoring the table brought back the 16:00 end time, inbox and registration marker on reload. A simultaneous Studio 2 booking succeeded. Cancelling Studio 1 produced a cancellation notice and left Studio 2 visible.
 
 ## Files in this change
 
 | Area | Added | Updated |
 | --- | --- | --- |
-| Application | `scheduling.py`, `notifications.py` | `app.py`, `events.py`, `demo.py`, `participants.py`, `.vercelignore` |
+| Application | `scheduling.py`, `notifications.py` | `app.py`, `db.py`, `events.py`, `demo.py`, `participants.py`, `.vercelignore` |
 | Database | `upgrade_calendar.py` | `create_db.py`, `database/schema.sql`, `database/verify.py` |
 | Interface | `templates/planner.html`, `public/static/css/planner.css`, `public/static/js/planner.js` | `templates/base.html`, `templates/events.html`, `templates/event_form.html`, `templates/event_details.html` |
 | Tests | `tests/test_planner.py`, `tests/test_planner_browser.py` | `tests/conftest.py`, `tests/test_browser.py`, `tests/test_demo.py`, `tests/test_deployment.py`, `tests/test_system.py` |

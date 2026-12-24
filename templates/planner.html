@@ -1,4 +1,7 @@
 <aside class="planner" aria-label="Campus schedule">
+  {% if g.planner_issue and g.user %}
+  <p class="notice" role="status">Notifications{% if g.user.role != 'student' %} and event scheduling{% endif %} are temporarily paused. Existing campus events remain open for registration.</p>
+  {% endif %}
   {% if next_up %}
   <section class="next-event">
     <div class="eyebrow">Next up</div>

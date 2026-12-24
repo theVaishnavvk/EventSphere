@@ -10,14 +10,14 @@
     <h1>{{ heading }}</h1>
     {% if view=='home' %}
       {% if staff %}
-        <p>Publish an event or manage registrations below.</p>
-        <a class="button" href="{{ url_for('.event_form') }}">+ Add event</a>
+        <p>Manage events and registrations below.</p>
+        {% if not g.planner_issue %}<a class="button" href="{{ url_for('.event_form') }}">+ Add event</a>{% endif %}
       {% else %}
         <p>Find upcoming events and see what’s on today.</p>
       {% endif %}
     {% endif %}
   </div>
-  {% if view in ['admin','organizer'] %}<a class="button" href="{{ url_for('.event_form') }}">+ Add event</a>{% endif %}
+  {% if view in ['admin','organizer'] and not g.planner_issue %}<a class="button" href="{{ url_for('.event_form') }}">+ Add event</a>{% endif %}
   {% if view=='student' %}<a href="{{ url_for('.home') }}">Explore events</a>{% endif %}
 </section>
 {% if stats %}
@@ -50,7 +50,7 @@
     <div class="side">
       {% if e.can_manage %}
         <a href="{{ url_for('.participants',event_id=e.event_id) }}">Participants</a>
-        {% if e.status!='archived' %}<a href="{{ url_for('.event_form',event_id=e.event_id) }}">Edit event</a>{% endif %}
+        {% if e.status!='archived' and not g.planner_issue %}<a href="{{ url_for('.event_form',event_id=e.event_id) }}">Edit event</a>{% endif %}
       {% else %}
         <strong>{{ e.reason if e.reason else (e.remaining|string + (' seat left' if e.remaining==1 else ' seats left')) }}</strong>
         {{ register_link(e) }}

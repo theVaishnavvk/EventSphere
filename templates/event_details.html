@@ -38,7 +38,7 @@
     {% if event.can_manage %}
       <div class="actions">
         <a href="{{ url_for('.participants',event_id=event.event_id) }}">Participants</a>
-        {% if event.status!='archived' %}<a href="{{ url_for('.event_form',event_id=event.event_id) }}">Edit event</a>{% endif %}
+        {% if event.status!='archived' and not g.planner_issue %}<a href="{{ url_for('.event_form',event_id=event.event_id) }}">Edit event</a>{% endif %}
       </div>
       {% if g.user.role=='admin' %}
         <form method="post" action="{{ url_for('.delete_event',event_id=event.event_id) }}" data-confirm="Permanently delete this event and all {{ event.enrolled }} registrations?">

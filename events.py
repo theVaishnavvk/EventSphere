@@ -1,43 +1,15 @@
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 from mysql.connector import IntegrityError
 
 from accounts import access, dashboard, page_args, paged, site
-from db import execute, one, rows
+from db import execute, one, planner_ready, rows
+from demo import SAMPLES, sample_note, saved_sample_slug
 from notifications import event_saved, registered
 from scheduling import lock_day, next_event, validate_slot
 
 STATUSES = ("upcoming", "ongoing", "completed", "cancelled")
-
-# Open samples become ordinary calendar events on the first confirmed booking.
-SAMPLES = {
-    "campus-hackathon": dict(
-        title="24-Hour Campus Hackathon", status="ongoing", days=0, event_time=time(0),
-        location="Innovation Lab", organizer_name="Coding Club",
-        description="Teams are building tools for campus life. Stop by the lab for prototype demos at 8 PM.",
-        max_participants=80, enrolled=72),
-    "theatre-auditions": dict(
-        title="Annual Theatre Fest Auditions", status="upcoming", days=4, event_time=time(16, 30),
-        location="Black Box Theatre", organizer_name="Dramatics Society",
-        description="Prepare a two-minute monologue in any language. The casting team will assign individual audition slots.",
-        max_participants=32, enrolled=21, applicants=15),
-    "printmaking": dict(
-        title="Block Printing Workshop", status="upcoming", days=9, event_time=time(10),
-        location="Fine Arts Studio", organizer_name="Fine Arts Club",
-        description="Carve a small stamp and print a cotton tote bag. The studio provides all tools, inks and fabric.",
-        max_participants=24, enrolled=17),
-    "quiz-finals": dict(
-        title="Interdepartmental Quiz Finals", status="completed", days=-3, event_time=time(14),
-        location="Seminar Hall B", organizer_name="Quiz Society",
-        description="Eight teams of three competed over six rounds, with a tie-breaker deciding the final score.",
-        max_participants=24, enrolled=24, attended=24),
-    "lake-walk": dict(
-        title="Lakeside Bird Walk", status="cancelled", days=2, event_time=time(6, 30),
-        location="North Gate", organizer_name="Nature Club",
-        description="The lakeside trail is closed for repairs. The club has cancelled the walk and will announce a new date.",
-        max_participants=30, enrolled=19),
-}
 
 
 def sample_event(slug, today):
@@ -47,19 +19,9 @@ def sample_event(slug, today):
     return prepare_event(event)
 
 
-def sample_note(sample):
-    return (f'{sample["organizer_name"]} · {sample["enrolled"]} seats already reserved. '
-            'The remaining seats are open for online registration.')
-
-
-def saved_sample_slug(event):
-    for slug, sample in SAMPLES.items():
-        if (event["title"] == sample["title"] and event["location"] == sample["location"]
-                and event["description"].endswith(sample_note(sample))):
-            return slug
-
-
 def scheduled_samples():
+    if not planner_ready():
+        return {}
     # Keep the saved occurrence (even if cancelled) until its date passes.
     saved = rows("""SELECT e.event_id,s.demo_key FROM events e JOIN event_schedule s USING(event_id)
                     WHERE e.event_date>=CURDATE() AND s.demo_key IS NOT NULL
@@ -79,6 +41,8 @@ def find_sample(slug, booking=False):
             abort(404)
         return sample
     if booking:
+        if not planner_ready():
+            abort(503, "Sample reservations are temporarily unavailable.")
         # Serialize simultaneous first reservations before looking for a saved event.
         admin = one("""SELECT user_id FROM users WHERE role='admin' AND active=1
                        ORDER BY user_id LIMIT 1 FOR UPDATE""")
@@ -112,14 +76,20 @@ INSERT_EVENT = """INSERT INTO events(title,description,event_date,event_time,loc
                   max_participants,status,organizer_id,created_by) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)"""
 OPEN = """((e.status='upcoming' AND e.event_date>=CURDATE())
            OR (e.status='ongoing' AND e.event_date=CURDATE()))"""
-SELECT_EVENT = f"""
+
+
+def select_event():
+    schedule = planner_ready()
+    fields = "s.end_time,s.demo_key" if schedule else "NULL AS end_time,NULL AS demo_key"
+    join = "LEFT JOIN event_schedule s ON s.event_id=e.event_id" if schedule else ""
+    return f"""
     SELECT e.*, u.name AS organizer_name, creator.role AS creator_role,
-           s.end_time,s.demo_key,TIMESTAMP(e.event_date,e.event_time) starts,
+           {fields},TIMESTAMP(e.event_date,e.event_time) starts,
            (SELECT COUNT(*) FROM participants p WHERE p.event_id=e.event_id) AS enrolled,
            m.participant_id AS joined, m.attendance,
            {OPEN} AS bookable
     FROM events e JOIN users creator ON creator.user_id=e.created_by
-    LEFT JOIN event_schedule s ON s.event_id=e.event_id
+    {join}
     LEFT JOIN users u ON u.user_id=e.organizer_id
     LEFT JOIN participants m ON m.event_id=e.event_id AND m.student_id=%s
 """
@@ -130,6 +100,8 @@ def current_id():
 
 
 def prepare_event(event):
+    if g.get("planner_issue") and "event_id" in event:
+        event["demo_key"] = saved_sample_slug(event)
     event["can_manage"] = "event_id" in event and g.user is not None and (
         g.user["role"] == "admin" or
         (g.user["role"] == "organizer" and event["organizer_id"] == current_id())
@@ -148,7 +120,9 @@ def prepare_event(event):
         event["capacity"] += sample["enrolled"]
         event["applicants"] = sample.get("applicants")
         event["organizer_name"] = event["organizer_name"] or sample["organizer_name"]
-    if event["joined"]:
+    if event.get("slug") and event["bookable"] and not planner_ready():
+        event["reason"] = "Sample reservations paused"
+    elif event["joined"]:
         event["reason"] = "Already registered"
     elif not event["bookable"]:
         event["reason"] = "Registration closed"
@@ -161,7 +135,7 @@ def get_event(event_id, manage=False):
     if request.method == "POST":
         if not one("SELECT event_id FROM events WHERE event_id=%s FOR UPDATE", (event_id,)):
             abort(404)
-    event = one(SELECT_EVENT + " WHERE e.event_id=%s", (current_id(), event_id))
+    event = one(select_event() + " WHERE e.event_id=%s", (current_id(), event_id))
     if not event:
         abort(404)
     prepare_event(event)
@@ -184,7 +158,7 @@ def listing(view):
     elif view == "student":
         filters.append("m.participant_id IS NOT NULL")
         if not offset and not g.query and not request.args.get("status"):
-            suggestions = rows(SELECT_EVENT + f"""
+            suggestions = rows(select_event() + f"""
                 WHERE {OPEN} AND m.participant_id IS NULL
                 HAVING enrolled < e.max_participants
                 ORDER BY e.event_date, e.event_time, e.event_id LIMIT 3
@@ -223,7 +197,7 @@ def listing(view):
                    and (query in event["title"].casefold() or query in event["location"].casefold())]
         samples.sort(key=lambda event: event["event_date"], reverse=direction == "DESC")
     order = f" ORDER BY e.event_date {direction}, e.event_time {direction}, e.event_id LIMIT %s OFFSET %s"
-    result = rows(SELECT_EVENT + where + order, (*args, limit, offset))
+    result = rows(select_event() + where + order, (*args, limit, offset))
     return render_template("events.html", view=view, stats=stats, statuses=statuses, samples=samples,
                            next_up=next_event(),
                            suggestions=[prepare_event(e) for e in suggestions],
@@ -306,6 +280,8 @@ def event_values(existing):
 @site.route("/edit_event/<int:event_id>", methods=["GET", "POST"])
 @access("admin", "organizer")
 def event_form(event_id=None):
+    if not planner_ready():
+        abort(503, "Scheduling is paused until venue and organizer availability can be verified.")
     if request.method == "POST":
         lock_day()
     event = get_event(event_id, manage=True) if event_id is not None else {}
@@ -368,6 +344,7 @@ def register_event(event_id=None, slug=None):
                 raise
             flash("Already registered.", "info")
         else:
-            registered(event, participant_id)
+            if planner_ready():
+                registered(event, participant_id)
             flash("Registration confirmed.", "success")
     return redirect(url_for(".event_details", event_id=event_id))

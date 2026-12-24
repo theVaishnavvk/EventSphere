@@ -4,7 +4,7 @@ from secrets import token_hex
 from flask import abort, g, request, url_for
 
 from accounts import access, site
-from db import execute, one, rows
+from db import execute, one, planner_ready, rows
 
 
 def deliver(eid, kind, title, message, audience, args=(), key=None):
@@ -94,6 +94,8 @@ def reminders():
 @site.post("/notifications")
 @access("student", "organizer", "admin")
 def inbox():
+    if not planner_ready():
+        return {"unavailable": True}, 503
     uid, role = g.user["user_id"], g.user["role"]
     action = request.form.get("action", "sync")
     if action == "read":

@@ -2,11 +2,74 @@ import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
+from copy import copy
 
+import pytest
+from mysql.connector import ProgrammingError
+
+from app import create_app
 from config import identifier
-from create_db import initialize, schema_statements, PREVIOUS
+from create_db import initialize, schema_statements, seed, PREVIOUS
 from db import transaction
 from demo import EVENTS
+
+
+def test_calendar_during_upgrade(campus):
+    c = copy(campus)
+    name = "college_event_test_" + secrets.token_hex(6)
+    c.sql("CREATE DATABASE " + identifier(name))
+    c.db = dict(c.db, database=name)
+    c.app = create_app(dict(c.options, DB=c.db))
+    for table, sql in schema_statements().items():
+        if table in PREVIOUS:
+            c.sql(sql)
+    seed(c.db, c.accounts)
+    eid = c.event(description="Hidden from the month API")
+    title, desc, start, location, cap = EVENTS[0]
+    c.event(title=title, description=desc, time=start, location=location, max_participants=cap)
+    guest, org, student, admin = c.app.test_client(), c.login(2), c.login(4), c.login()
+    month = "/calendar?month=" + c.future[:7]
+    for client in (guest, student, org, admin):
+        assert client.get("/").status_code == 200
+        assert client.get(f"/event_details/{eid}").status_code == 200
+        data = client.get(month).get_json()
+        assert data["issue"] == "migration" and not data["availability"]
+        assert [e["event_id"] for e in data["events"]] == [eid]
+        assert "description" not in data["events"][0]
+    assert c.post(org, "/add_event", **c.form()).status_code == 503
+    assert c.post(admin, f"/edit_event/{eid}", **c.form()).status_code == 503
+    assert c.post(student, "/notifications").status_code == 503
+    assert c.post(student, f"/register_event/{eid}").status_code == 302
+    assert student.get(month).get_json()["events"][0]["joined"]
+    assert not guest.get(month).get_json()["events"][0]["joined"]
+    assert org.get(f"/participants/{eid}").status_code == 200
+    assert c.scalar("SELECT COUNT(*) FROM events") == 2
+    assert len(c.sql("SHOW TABLES")) == 5
+    initialize(c.db, existing_database=True, calendar_upgrade=True)
+    assert guest.get(month).get_json()["availability"]
+    assert student.get(month).get_json()["events"][0]["joined"]
+    assert org.get("/add_event").status_code == 200
+    assert c.post(student, "/notifications").status_code == 200
+
+
+@pytest.mark.parametrize("errno,issue", [(1142, "access"), (1054, "schema"), (2006, None)])
+def test_planner_runtime_errors(campus, monkeypatch, errno, issue):
+    import db
+    original = db.rows
+
+    def limited(sql, args=()):
+        if "WHERE 1=0" in sql:
+            raise ProgrammingError(errno=errno)
+        return original(sql, args)
+
+    monkeypatch.setattr(db, "rows", limited)
+    guest = campus.app.test_client()
+    response = guest.get("/calendar?month=" + campus.future[:7])
+    if issue:
+        assert response.get_json()["issue"] == issue
+        assert guest.get("/").status_code == 200
+    else:
+        assert response.status_code == 503
 
 
 def test_existing_installation(campus):

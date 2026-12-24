@@ -26,11 +26,11 @@ function setupMonth(card) {
     return button;
   };
   let selected = input?.value || today;
-  let month, pending, days;
+  let month, pending, days, availabilityKnown;
   const eventsOn = date => days.get(date) || [];
 
   function availability(date) {
-    if (!input || input.value !== date) return;
+    if (!input || !availabilityKnown || input.value !== date) return;
     const count = eventsOn(date).length;
     preview.hidden = false;
     preview.classList.toggle("busy", count > 0);
@@ -92,7 +92,8 @@ function setupMonth(card) {
       const button = makeButton(cursor.getUTCDate(), () => choose(key, true));
       button.dataset.date = key;
       button.setAttribute("aria-label", dateName.format(cursor) + ", " +
-        (events.length ? events.length + (events.length === 1 ? " event" : " events") : "free") +
+        (events.length ? events.length + (events.length === 1 ? " event" : " events") :
+          (availabilityKnown ? "free" : "no events listed")) +
         (mine ? ", registered" : ""));
       if (key === today) button.setAttribute("aria-current", "date");
       if (events.length) button.append(node("span", events.length > 1 ? events.length : "", "day-dot"));
@@ -122,9 +123,18 @@ function setupMonth(card) {
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (controller !== pending) return;
+      availabilityKnown = data.availability;
+      card.querySelector(".vacant").hidden = !availabilityKnown;
+      if (input) {
+        input.form.querySelector(".actions button").disabled = !availabilityKnown;
+        if (!availabilityKnown) {
+          preview.hidden = false;
+          preview.textContent = "Availability cannot be verified. Reload before scheduling.";
+        }
+      }
       days = new Map();
       for (const event of data.events) {
-        if (String(event.event_id) === card.dataset.exclude) continue;
+        if (String(event.event_id) === card.dataset.exclude || (input && event.status === "completed")) continue;
         if (!days.has(event.date)) days.set(event.date, []);
         days.get(event.date).push(event);
       }
@@ -218,6 +228,13 @@ function setupInbox(bell) {
     try {
       const body = new URLSearchParams({ action, id, csrf_token: bell.dataset.token });
       const response = await fetch(bell.dataset.url, { method: "POST", body });
+      if (response.status === 503 && response.headers.get("Content-Type")?.includes("application/json")) {
+        active = false;
+        messages.replaceChildren();
+        all.hidden = badge.hidden = true;
+        status.textContent = "Notifications are temporarily paused. Reload to try again.";
+        return;
+      }
       if (response.redirected || [400,403].includes(response.status)) {
         active = false;
         messages.replaceChildren();
