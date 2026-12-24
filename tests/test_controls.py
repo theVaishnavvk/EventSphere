@@ -26,6 +26,8 @@ def test_controls(campus):
             page.locator(".stack button").click()
 
             def follow(label):
+                if label in {"Dashboard", "Accounts"}:
+                    page.locator(".nav-toggle").click()
                 page.get_by_role("link", name=label, exact=True).first.click()
 
             follow("Next")

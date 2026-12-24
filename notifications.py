@@ -37,13 +37,16 @@ def event_saved(event, previous):
     if changed & {"title", "starts", "location", "status"}:
         execute("DELETE FROM notifications WHERE event_id=%s AND kind='reminder'", (eid,))
     cancelled = event["status"] == "cancelled"
-    audience, args = "u.role='admin'", ()
+    audience, args = "u.role='admin'", []
     if changed & {"starts", "end_time", "location", "status", "title"}:
         audience += """ OR (u.role='student' AND EXISTS
                         (SELECT 1 FROM participants p WHERE p.student_id=u.user_id AND p.event_id=%s))"""
-        args = (eid,)
+        args.append(eid)
+        if "organizer_id" not in changed and event.get("organizer_id") and event["organizer_id"] != g.user["user_id"]:
+            audience += " OR (u.role='organizer' AND u.user_id=%s)"
+            args.append(event["organizer_id"])
     deliver(eid, "cancelled" if cancelled else "updated",
-            "Event cancelled" if cancelled else "Event updated", summary(event), audience, args)
+            "Event cancelled" if cancelled else "Event updated", summary(event), audience, tuple(args))
 
 
 def registered(event, participant_id):

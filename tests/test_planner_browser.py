@@ -71,6 +71,7 @@ def test_planner_browser(campus, tmp_path):
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             p.locator(".slot a").first.click()
             expect(p.locator("main h1")).to_have_text("Campus debate")
+            p.locator(".nav-toggle").click()
             p.get_by_role("button", name="Sign out").click()
             login("organizer")
             expect(p.locator(".month-card")).not_to_have_attribute("open", "")

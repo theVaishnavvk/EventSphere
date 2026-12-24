@@ -6,6 +6,7 @@ from copy import copy
 
 import pytest
 from mysql.connector import ProgrammingError
+from bs4 import BeautifulSoup
 
 from app import create_app
 from config import ROOT, identifier
@@ -29,6 +30,9 @@ def test_calendar_during_upgrade(campus, method):
     title, desc, start, location, cap = EVENTS[0]
     c.event(title=title, description=desc, time=start, location=location, max_participants=cap)
     guest, org, student, admin = c.app.test_client(), c.login(2), c.login(4), c.login()
+    pulse = BeautifulSoup(guest.get("/").data, "html.parser").select_one(".pulse")
+    assert title not in pulse.get_text()
+    assert pulse.select_one(".pulse-num").get_text(strip=True) == "1"
     month = "/calendar?month=" + c.future[:7]
     for client in (guest, student, org, admin):
         assert client.get("/").status_code == 200

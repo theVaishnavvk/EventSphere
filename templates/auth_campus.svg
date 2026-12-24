@@ -1,0 +1,105 @@
+<svg class="auth-campus" viewBox="0 0 520 370" preserveAspectRatio="xMidYMax meet" fill="none" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="pine">
+      <path fill="currentColor" d="M0-98-12-63h5l-12 28h7L-25-5h22V5h6V-5h22L12-35h7L7-63h5Z"/>
+      <path stroke="#fff" opacity=".14" stroke-width="1.5" d="M0 0v-80M0-45l7-10M0-25l-11-14M0-16l13-14"/>
+    </g>
+    <g id="window">
+      <path fill="#104648" d="M0 0v-18a5 5 0 0 1 10 0V0Z"/>
+      <path fill="#ffd993" d="M2 0v-16a3 3 0 0 1 6 0V0Z"/>
+      <path stroke="#104648" d="M0-11h10M5-19V0"/>
+    </g>
+    <g id="row">
+      <use href="#window"/><use href="#window" x="20"/><use href="#window" x="40"/>
+      <use href="#window" x="60"/><use href="#window" x="80"/>
+    </g>
+    <g id="wing">
+      <path fill="#91c7af" d="M96 196h130v83H96z"/>
+      <path fill="#548f81" d="M96 199h125v8H96zm0 38h120v4H96z"/>
+      <path fill="#0e4249" d="m89 195 17-24h118v24z"/>
+      <path stroke="#69ad9c" stroke-width="3" d="M106 171h97"/>
+      <path fill="#d2e6c5" d="M89 193h126v6H89zm6 40h118v4H95z"/>
+      <use href="#row" x="108" y="231"/><use href="#row" x="108" y="269"/>
+      <path fill="#e1e9c6" d="M99 204h4v71h-4zm98 0h4v71h-4z"/>
+    </g>
+    <g id="column">
+      <path fill="#85b8a0" d="M0 0h11v49H0z"/>
+      <path fill="#ffefc8" d="M0 0h7v49H0zM-2-4h15v5H-2zm0 52h15v5H-2z"/>
+    </g>
+    <g id="lamp">
+      <circle cy="-46" r="16" fill="#ffd487" opacity=".11"/>
+      <path stroke="#082f39" stroke-width="3" d="M0 0v-41"/>
+      <path fill="#ffdf98" stroke="#0a3740" stroke-width="2" d="M-6-52H6l-2 12h-8z"/>
+      <path fill="#092f39" d="M-8-51 0-59l8 8zM-4 0l2-15h4L4 0Z"/>
+    </g>
+    <path id="star" fill="#ffebac" d="M0-6Q0 0 5 0 0 0 0 6 0 0-5 0 0 0 0-6"/>
+  </defs>
+
+  <!-- A dotted flight path across the evening sky. -->
+  <g fill="#b8e5c8">
+    <circle cx="105" cy="69" r="1.7"/><circle cx="212" cy="99" r="1.4"/>
+    <circle cx="293" cy="24" r="1.7"/><circle cx="401" cy="38" r="1.4"/>
+    <circle cx="454" cy="95" r="1.8"/><circle cx="312" cy="133" r="1.4"/>
+  </g>
+  <use href="#star" x="155" y="24"/><use href="#star" x="336" y="93"/>
+  <use href="#star" x="77" y="115"/><use href="#star" x="463" y="16"/>
+  <path d="M-8 82C81 219 198 76 139 84c-38 5 3 93 94-31" stroke="#a6e3c7" stroke-dasharray="4 6" stroke-linecap="round"/>
+  <g class="auth-plane">
+    <path d="m217 40 40-16-15 36-7-14-9 6 2-10z" fill="#fcf1cf"/>
+    <path d="m228 42 29-18-22 22-9 6z" fill="#7fbcaa"/>
+  </g>
+  <circle cx="385" cy="106" r="49" fill="#ffdf9e" opacity=".09"/>
+  <circle cx="385" cy="106" r="39" fill="#ffe1a5"/>
+  <g stroke="#96d7bc" stroke-width="2" stroke-linecap="round" opacity=".62">
+    <path d="M314 121h55m-42-6h19m60-18h45m-23-6h14M80 148h45m-27-6h14"/>
+  </g>
+  <path fill="#258374" d="M-70 168 0 128q48-4 122 58 66-59 141-26 50 15 110-12 86-43 147-5l70 32v118H-70Z"/>
+  <path fill="#12675f" d="M-70 200 0 161q94-41 195 52l123-27q50-39 100-28l172-78v209H-70Z"/>
+  <g color="#0d534f">
+    <use href="#pine" x="73" y="234"/><use href="#pine" x="154" y="245"/>
+    <use href="#pine" x="456" y="211"/><use href="#pine" x="425" y="245"/>
+  </g>
+
+  <!-- Clock tower and colonnade -->
+  <use href="#wing"/><use href="#wing" transform="translate(520) scale(-1 1)"/>
+  <path stroke="#ffe5af" stroke-width="2" d="M260 106V60"/>
+  <path fill="#ffaf67" d="M261 61q13-7 28 1l-6 5 6 6q-14-6-28 0Z"/>
+  <path fill="#103c44" d="m220 133 40-47 40 47Z"/>
+  <path fill="#478f83" d="m220 133 40-47-14 47Z"/>
+  <path fill="#ffeac0" d="M225 132h70v64h-70z"/>
+  <path fill="#92bea4" d="M280 132h15v62h-15zm-55 3h62v7h-62z"/>
+  <path stroke="#d4eac8" stroke-width="5" d="M219 132h82"/>
+  <circle cx="260" cy="161" r="18" fill="#fff2c9" stroke="#15494a" stroke-width="4"/>
+  <path stroke="#15494a" stroke-width="2.5" stroke-linecap="round" d="M260 150v11l8 4"/>
+  <path fill="#10414a" d="M195 214h130v65H195z"/>
+  <path fill="#ffcd7f" d="M248 275v-29a12 12 0 1 1 24 0v29z"/>
+  <path stroke="#165050" stroke-width="2" d="M260 234v41m-12-28h24"/>
+  <use href="#column" x="200" y="223"/><use href="#column" x="226" y="223"/>
+  <use href="#column" x="283" y="223"/><use href="#column" x="309" y="223"/>
+  <path fill="#9bc9b0" stroke="#ffecc3" stroke-width="5" d="m187 214 73-34 73 34Z"/>
+  <path fill="#155152" d="m211 208 49-22 49 22Z"/>
+  <circle cx="260" cy="199" r="5" fill="#ffe9bc"/>
+  <path stroke="#82b7a7" stroke-width="4" d="M191 220h138"/>
+  <path fill="#407f75" d="M0 275h520v95H0z"/>
+  <path fill="#a0cbad" d="M234 286h53l83 84H123z"/>
+  <path fill="#59958a" d="m281 288 49 53-101 29h141l-83-84z"/>
+  <path stroke="#daebc5" stroke-width="4" d="M195 275h130m-136 6h142m-149 6h156"/>
+  <path stroke="#155252" stroke-width="2" d="M189 278h142m-149 6h156m-163 6h170"/>
+
+  <!-- Foreground pines, path lights and hedges -->
+  <g color="#104948">
+    <use href="#pine" transform="translate(131 280) scale(1.03)"/>
+    <use href="#pine" transform="translate(395 285) scale(1.06)"/>
+    <use href="#pine" transform="translate(483 280) scale(2.2)"/>
+  </g>
+  <path fill="#165d54" d="M0 216q37-40 88 33 45-21 67 13 31-12 58 28L0 319Zm520 0q-37-40-88 33-45-21-67 13-31-12-58 28l213 29Z"/>
+  <use href="#lamp" x="180" y="307"/><use href="#lamp" x="340" y="307"/>
+  <path fill="#0c4445" d="M0 260q83-36 167 44l62 1-102 50H0Zm520 0q-83-36-167 44l-62 1 102 50h127Z"/>
+  <g color="#09373e">
+    <use href="#pine" transform="translate(63 308) scale(2.1)"/>
+    <use href="#pine" transform="translate(101 316) scale(1.65)"/>
+    <use href="#pine" transform="translate(430 309) scale(1.58)"/>
+  </g>
+  <path fill="#082f39" d="M-70 232 0 277q64-29 109 30 60-5 92 39l-50 24H-70ZM590 221 520 242q-34-12-68 48-47-17-69 31-47-5-64 25l50 24h221Z"/>
+  <path stroke="#478777" stroke-linecap="round" stroke-width="3" d="m145 350-11-17m13 11 3-10m-24 14-9-6m256 16 13-18m-9 7-3-10m20 15 9-6"/>
+</svg>

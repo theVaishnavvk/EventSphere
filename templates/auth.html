@@ -1,0 +1,96 @@
+{% set joining = mode == 'register' %}
+{% set action = 'Create account' if joining else 'Sign in' %}
+
+{% macro icon(symbol) -%}
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {% if symbol == 'email' %}
+      <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+    {% elif symbol == 'name' %}
+      <circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>
+    {% elif symbol == 'role' %}
+      <path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7"/>
+    {% elif symbol == 'eye' %}
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+      <circle cx="12" cy="12" r="3"/><path class="auth-slash" d="m3 3 18 18"/>
+    {% elif symbol == 'arrow' %}
+      <path d="M4 12h16m-6-6 6 6-6 6"/>
+    {% elif symbol == 'chevron' %}
+      <path d="m6 9 6 6 6-6"/>
+    {% else %}
+      <rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>
+    {% endif %}
+  </svg>
+{%- endmacro %}
+
+{% macro field(name, label, type, autocomplete, limit) %}
+  {% set secret = type == 'password' %}
+  <div class="auth-field">
+    {{ icon(name) }}
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" autocomplete="{{ autocomplete }}"
+           placeholder=" " maxlength="{{ limit }}" required
+           {% if not secret %}value="{{ request.form.get(name, '') }}"{% endif %}
+           {% if secret and joining %}minlength="10" aria-describedby="{{ name }}-hint"{% endif %}>
+    <label for="{{ name }}">{{ label }}</label>
+    {% if secret %}
+      <button class="auth-reveal" type="button" hidden aria-controls="{{ name }}"
+              aria-label="Show {{ 'confirmation password' if name == 'confirm_password' else 'password' }}"
+              aria-pressed="false">{{ icon('eye') }}</button>
+    {% endif %}
+    {% if secret and joining %}
+      <small id="{{ name }}-hint" class="auth-hint" role="status">{% if name == 'password' %}Use 10 to 128 characters.{% endif %}</small>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+<section class="auth-card auth-{{ mode }}" aria-labelledby="auth-title">
+  <form class="auth-form" method="post" aria-labelledby="auth-title">
+    {{ token() }}
+    <div class="auth-heading">
+      <div class="eyebrow">{{ 'Student registration' if joining else 'Campus portal' }}</div>
+      <h1 id="auth-title">{{ action }}</h1>
+    </div>
+    {% if joining %}
+      {{ field('name', 'Full name', 'text', 'name', 100) }}
+    {% else %}
+      <div class="auth-field">
+        {{ icon('role') }}
+        <select id="role" name="role">
+          {% for role in ['student', 'organizer', 'admin'] if role in dashboards %}
+            <option value="{{ role }}" {% if request.form.role == role %}selected{% endif %}>{{ role|capitalize }}</option>
+          {% endfor %}
+        </select>
+        <label for="role">Role</label>
+        {{ icon('chevron') }}
+      </div>
+    {% endif %}
+    {{ field('email', 'Email address', 'email', 'username', 254) }}
+    {{ field('password', 'Password', 'password', 'new-password' if joining else 'current-password', 128) }}
+    {% if joining %}
+      {{ field('confirm_password', 'Confirm password', 'password', 'new-password', 128) }}
+    {% endif %}
+    <div class="stack auth-actions">
+      <button class="auth-submit" type="submit">
+        <span aria-live="polite">{{ action }}</span>{{ icon('arrow') }}
+      </button>
+      <p>
+        {% if joining %}
+          Already registered? <a href="{{ url_for('.login') }}">Sign in</a>
+        {% else %}
+          New student? <a href="{{ url_for('.register') }}">Create an account</a>
+        {% endif %}
+      </p>
+    </div>
+  </form>
+  <div class="auth-visual" id="auth-visual">
+    <div class="auth-curtain">
+      <div class="auth-scene">
+        <div class="auth-welcome">
+          <h2>{{ 'Join our campus' if joining else 'Welcome back!' }}</h2>
+          <p>{{ 'Meet fellow students and save your spot at campus events.' if joining else 'Catch up on club meetups, workshops and festival nights.' }}</p>
+        </div>
+        {% include 'auth_campus.svg' %}
+      </div>
+    </div>
+  </div>
+</section>

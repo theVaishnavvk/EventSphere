@@ -12,13 +12,20 @@ function setupMonth(card) {
   const grid = card.querySelector(".month-days");
   const label = card.querySelector(".month-controls strong");
   const list = card.querySelector(".day-events");
-  const input = document.querySelector("#event-editor input[name=date]");
+  const editor = document.querySelector("#event-editor");
+  const input = editor?.querySelector("input[name=date]");
+  const timeInput = editor?.querySelector("input[name=time]");
+  const endInput = editor?.querySelector("input[name=end_time]");
+  const locationInput = editor?.querySelector("input[name=location]");
+  const organizerSelect = editor?.querySelector("select[name=organizer_id]");
+  const statusSelect = editor?.querySelector("select[name=status]");
   const preview = document.querySelector(".availability");
   const names = options => new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "UTC" });
   const monthName = names({ month: "long", year: "numeric" });
   const dateName = names({ weekday: "short", day: "numeric", month: "short" });
   const iso = date => date.toISOString().slice(0, 10);
   const monthStart = month => new Date(month + "-01T00:00:00Z");
+  const normVenue = value => (value || "").trim().replace(/\s+/g, " ").toLowerCase();
   const makeButton = (text, action) => {
     const button = node("button", text);
     button.type = "button";
@@ -27,21 +34,83 @@ function setupMonth(card) {
   };
   let selected = input?.value || today;
   let month, pending, days, availabilityKnown;
-  const eventsOn = date => days.get(date) || [];
+  const eventsOn = date => (days && days.get(date)) || [];
+
+  function effectiveOrganizer() {
+    if (!editor) return null;
+    if (editor.dataset.role === "admin") {
+      return organizerSelect?.value ? Number(organizerSelect.value) : null;
+    }
+    return editor.dataset.userId ? Number(editor.dataset.userId) : null;
+  }
 
   function availability(date) {
-    if (!input || !availabilityKnown || input.value !== date) return;
-    const count = eventsOn(date).length;
+    if (date?.slice(0, 7) !== month || !input || !availabilityKnown || !days || !date || input.value !== date) return;
+    const records = eventsOn(date);
+    const count = records.length;
     preview.hidden = false;
     preview.classList.toggle("busy", count > 0);
-    preview.textContent = count ?
-      count + " other event" + (count === 1 ? "" : "s") + " on this date. Check times and venues before saving." :
-      "No other events scheduled on this date.";
+    preview.classList.remove("conflict");
+    preview.replaceChildren();
+
+    const summaryText = count
+      ? count + " other event" + (count === 1 ? "" : "s") + " on this date. Check times and venues before saving."
+      : "No other events scheduled on this date.";
+    preview.append(node("strong", summaryText, "avail-summary"));
+
+    const status = statusSelect?.value || "upcoming";
+    const start = timeInput?.value || "";
+    const end = endInput?.value || "";
+    const venueRaw = (locationInput?.value || "").trim();
+    const venue = normVenue(venueRaw);
+    const orgId = effectiveOrganizer();
+    const activeStatus = status === "upcoming" || status === "ongoing";
+
+    if (activeStatus && start && end && end <= start) {
+      preview.classList.add("conflict");
+      preview.append(node("div", "End time must be later than start time on the same day.", "avail-warn"));
+    } else if (activeStatus && start) {
+      const conflicts = [];
+      for (const ev of records) {
+        const evStart = ev.event_time;
+        const evEnd = ev.end_time;
+        const overlaps = evStart === start
+          || (evStart < start && evEnd && evEnd > start)
+          || (end && evStart > start && evStart < end);
+        if (!overlaps) continue;
+        const slotLabel = evStart + (evEnd ? "–" + evEnd : "");
+        if (venue && normVenue(ev.location) === venue) {
+          conflicts.push("Venue conflict: " + ev.location + " is already booked by " + ev.title + " (" + slotLabel + ").");
+        } else if (orgId && ev.organizer_id && Number(ev.organizer_id) === orgId) {
+          conflicts.push("Organizer conflict: schedule overlaps with " + ev.title + " (" + slotLabel + ").");
+        }
+      }
+      if (conflicts.length) {
+        preview.classList.add("conflict");
+        for (const msg of conflicts) preview.append(node("div", msg, "avail-warn"));
+      } else if (venueRaw && end && records.some(e => !e.end_time && e.event_time < start && (normVenue(e.location) === venue || (orgId && Number(e.organizer_id) === orgId)))) {
+        preview.append(node("div", "An earlier booking has no end time. Confirm availability with its organizer.", "avail-warn"));
+      } else if (venueRaw && end) {
+        preview.append(node("div", "Venue “" + venueRaw + "” is available for this time slot.", "avail-ok"));
+      }
+    }
+
     if (!count) return;
+
+    const slotList = node("ul", undefined, "avail-slots");
+    for (const ev of records) {
+      const slotTime = ev.event_time + (ev.end_time ? "–" + ev.end_time : " · End unknown");
+      const li = node("li", slotTime + " · " + ev.location + " — " + ev.title +
+        (ev.organizer_name ? " (" + ev.organizer_name + ")" : ""));
+      if (venue && normVenue(ev.location) === venue) li.classList.add("same-venue");
+      slotList.append(li);
+    }
+    preview.append(node("div", "Scheduled on this date", "avail-sub"), slotList);
+
     const choices = node("div");
     for (let i = 1; i <= 31 && choices.childElementCount < 3; i++) {
       for (const offset of [i, -i]) {
-        const candidate = new Date(date);
+        const candidate = new Date(date + "T00:00:00Z");
         candidate.setUTCDate(candidate.getUTCDate() + offset);
         const key = iso(candidate);
         if (key < today || !key.startsWith(month) || eventsOn(key).length) continue;
@@ -53,7 +122,7 @@ function setupMonth(card) {
         if (choices.childElementCount === 3) break;
       }
     }
-    preview.append(node("div", choices.childElementCount ? "Nearby free dates" : "Check the next month for free dates."), choices);
+    preview.append(node("div", choices.childElementCount ? "Nearby free dates" : "Check the next month for free dates.", "avail-sub"), choices);
   }
 
   function choose(date, setInput = false) {
@@ -65,7 +134,7 @@ function setupMonth(card) {
     list.replaceChildren();
     if (!date) return;
     const records = eventsOn(date);
-    list.append(node("strong", dateName.format(new Date(date))));
+    list.append(node("strong", dateName.format(new Date(date + "T00:00:00Z"))));
     if (!records.length) list.append(node("p", "No events scheduled."));
     for (const event of records) {
       const link = node("a", event.title);
@@ -156,7 +225,7 @@ function setupMonth(card) {
     const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
     if (!offset || !e.target.dataset.date) return;
     e.preventDefault();
-    const target = new Date(e.target.dataset.date);
+    const target = new Date(e.target.dataset.date + "T00:00:00Z");
     target.setUTCDate(target.getUTCDate() + offset);
     grid.querySelector('[data-date="' + iso(target) + '"]')?.focus();
   });
@@ -164,10 +233,18 @@ function setupMonth(card) {
     preview.hidden = true;
     if (input.value) show(input.value.slice(0, 7), input.value);
   });
+  for (const control of [timeInput, endInput, locationInput, organizerSelect, statusSelect]) {
+    control?.addEventListener("input", () => {
+      if (input?.value) availability(input.value);
+    });
+    control?.addEventListener("change", () => {
+      if (input?.value) availability(input.value);
+    });
+  }
   if (!input && matchMedia("(max-width: 850px)").matches) card.open = false;
-  if (card.open) show(selected.slice(0, 7), selected);
+  if (card.open) show((selected || today).slice(0, 7), selected);
   card.addEventListener("toggle", () => {
-    if (card.open && !month) show(selected.slice(0, 7), selected);
+    if (card.open && !month) show((selected || today).slice(0, 7), selected);
   });
 }
 
@@ -180,12 +257,47 @@ function setupInbox(bell) {
   const status = panel.querySelector(".inbox-status");
   const icons = { created: "＋", confirmed: "✓", registration: "＋", conflict: "!", updated: "↻", cancelled: "×", reminder: "◷" };
   const delay = 90000;
-  let busy = false, last = 0, timer, active = true, previous = "";
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let busy = false, last = 0, timer, closeTimer, active = true, previous = "", lastUnread = null;
+
   function toggle(open) {
-    panel.hidden = !open;
+    clearTimeout(closeTimer);
     trigger.setAttribute("aria-expanded", String(open));
+    if (open) {
+      panel.hidden = false;
+      void panel.offsetWidth;
+      panel.classList.add("is-open");
+    } else {
+      panel.classList.remove("is-open");
+      if (reducedMotion || panel.hidden) {
+        panel.hidden = true;
+      } else {
+        closeTimer = setTimeout(() => {
+          if (!panel.classList.contains("is-open")) panel.hidden = true;
+        }, 160);
+      }
+    }
   }
+
+  function animateAlert(unread) {
+    if (reducedMotion) return;
+    if (lastUnread !== null && unread > lastUnread) {
+      trigger.classList.remove("is-ringing");
+      void trigger.offsetWidth;
+      trigger.classList.add("is-ringing");
+      trigger.addEventListener("animationend", () => trigger.classList.remove("is-ringing"), { once: true });
+    }
+    if (unread > 0 && (lastUnread === null || lastUnread === 0)) {
+      badge.classList.remove("is-pop");
+      void badge.offsetWidth;
+      badge.classList.add("is-pop");
+      badge.addEventListener("animationend", () => badge.classList.remove("is-pop"), { once: true });
+    }
+  }
+
   function render(data) {
+    animateAlert(data.unread);
+    lastUnread = data.unread;
     badge.hidden = !data.unread;
     badge.textContent = data.unread > 99 ? "99+" : data.unread;
     trigger.setAttribute("aria-label", "Notifications, " + data.unread + " unread");
@@ -252,14 +364,19 @@ function setupInbox(bell) {
       schedule();
     }
   }
-  trigger.addEventListener("click", () => toggle(panel.hidden));
+  trigger.addEventListener("click", () => toggle(panel.hidden || !panel.classList.contains("is-open")));
   bell.addEventListener("focusout", e => {
     if (e.relatedTarget && !bell.contains(e.relatedTarget)) toggle(false);
   });
   all.addEventListener("click", () => sync("all"));
   document.addEventListener("click", e => { if (!bell.contains(e.target)) toggle(false); });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !panel.hidden) { toggle(false); trigger.focus(); }
+    if (e.key === "Escape" && !panel.hidden) {
+      panel.classList.remove("is-open");
+      panel.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.focus();
+    }
   });
   document.addEventListener("visibilitychange", schedule);
   schedule();
@@ -269,15 +386,19 @@ const planner = document.querySelector(".month-card");
 if (planner) setupMonth(planner);
 const bell = document.querySelector(".bell");
 if (bell) setupInbox(bell);
-const countdown = document.querySelector("[data-start]");
-if (countdown) {
-  function tick() {
-    const minutes = Math.ceil((Date.parse(countdown.dataset.start) - Date.now()) / 60000);
-    const days = Math.floor(minutes / 1440);
-    const hours = Math.floor(minutes % 1440 / 60);
-    countdown.textContent = minutes <= 0 ? "Start time reached" :
-      "Starts in " + (days ? days + "d " : "") + hours + "h " + minutes % 60 + "m";
-    if (minutes > 0) setTimeout(tick, 60000);
+const countdowns = document.querySelectorAll("[data-start]");
+if (countdowns.length) {
+  function tickAll() {
+    let anyActive = false;
+    countdowns.forEach((countdown) => {
+      const minutes = Math.ceil((Date.parse(countdown.dataset.start) - Date.now()) / 60000);
+      const days = Math.floor(minutes / 1440);
+      const hours = Math.floor(minutes % 1440 / 60);
+      countdown.textContent = minutes <= 0 ? "Start time reached" :
+        "Starts in " + (days ? days + "d " : "") + hours + "h " + minutes % 60 + "m";
+      if (minutes > 0) anyActive = true;
+    });
+    if (anyActive) setTimeout(tickAll, 60000);
   }
-  tick();
+  tickAll();
 }

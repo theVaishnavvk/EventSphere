@@ -32,6 +32,108 @@
   <a href="{{ url_for('.reports',kind='students') }}">Student activity CSV</a>
 </div>
 {% endif %}
+{% if pulse %}
+<section class="pulse" aria-label="Campus Pulse">
+  <div class="pulse-head">
+    <div class="pulse-title">
+      <h2>Campus Pulse</h2>
+      <span class="pulse-badge{% if pulse.today %} is-today{% endif %}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+        {{ 'Today in IST' if pulse.today else 'IST' }}
+      </span>
+    </div>
+
+  </div>
+  <div class="pulse-metrics">
+    <div class="pulse-card">
+      <div class="pulse-icon" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      </div>
+      <div>
+        <div class="pulse-num" data-count="{{ pulse.upcoming }}">{{ pulse.upcoming }}</div>
+        <div class="pulse-label">Upcoming events</div>
+      </div>
+    </div>
+    <div class="pulse-card{% if pulse.today %} warn{% endif %}">
+      <div class="pulse-icon" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      </div>
+      <div>
+        <div class="pulse-num" data-count="{{ pulse.today }}">{{ pulse.today }}</div>
+        <div class="pulse-label">Happening today</div>
+      </div>
+    </div>
+    <div class="pulse-card">
+      <div class="pulse-icon" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </div>
+      <div>
+        <div class="pulse-num" data-count="{{ pulse.this_week }}">{{ pulse.this_week }}</div>
+        <div class="pulse-label">Next 7 days</div>
+      </div>
+    </div>
+    <div class="pulse-card">
+      <div class="pulse-icon" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </div>
+      <div>
+        <div class="pulse-num" data-count="{{ pulse.registrations }}">{{ pulse.registrations }}</div>
+        <div class="pulse-label">Total registrations</div>
+      </div>
+    </div>
+  </div>
+  <details class="pulse-more" open>
+  <summary>Announcements, limited seats and activity</summary>
+  <div class="pulse-columns">
+    <div class="pulse-panel">
+      <h3>Recently announced</h3>
+      {% if pulse.announced %}
+      <ul class="pulse-list">
+        {% for item in pulse.announced %}
+        <li>
+          <a href="{{ url_for('.event_details', event_id=item.event_id) }}">{{ item.title }}</a>
+          <span class="pulse-meta">{{ item.event_date.strftime('%d %b') }} · {{ item.location }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="pulse-empty">No upcoming campus announcements yet.</p>
+      {% endif %}
+    </div>
+    <div class="pulse-panel">
+      <h3>Limited seats</h3>
+      {% if pulse.limited %}
+      <ul class="pulse-list">
+        {% for item in pulse.limited %}
+        <li>
+          <a href="{{ url_for('.event_details', event_id=item.event_id) }}">{{ item.title }}</a>
+          <span class="pulse-pill">{{ item.remaining }} {{ 'seat' if item.remaining==1 else 'seats' }} left</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="pulse-empty">No events are currently near capacity.</p>
+      {% endif %}
+    </div>
+    <div class="pulse-panel">
+      <h3>Recent activity</h3>
+      {% if pulse.activity %}
+      <ul class="pulse-list">
+        {% for act in pulse.activity %}
+        <li>
+          <span><strong>{{ act.label }}</strong> · <a href="{{ act.url }}">{{ act.title }}</a></span>
+          <span class="pulse-meta">{{ act.when }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="pulse-empty">Activity appears as campus events and registrations are recorded.</p>
+      {% endif %}
+    </div>
+  </div>
+  </details>
+</section>
+{% endif %}
 {% macro entry(e) %}
   {% set details = url_for('.sample_details', slug=e.slug) if e.slug else url_for('.event_details',event_id=e.event_id) %}
   <article class="entry">

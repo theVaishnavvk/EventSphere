@@ -5,7 +5,7 @@ from mysql.connector import IntegrityError
 
 from accounts import access, dashboard, page_args, paged, site
 from db import execute, one, planner_ready, rows
-from demo import SAMPLES, sample_note, saved_sample_slug
+from demo import EVENTS, SAMPLES, sample_note, saved_sample_slug
 from notifications import event_saved, registered
 from scheduling import lock_day, next_event, validate_slot
 
@@ -144,6 +144,105 @@ def get_event(event_id, manage=False):
     return event
 
 
+def campus_pulse():
+    """Return dynamic, non-PII campus activity metrics excluding fictional demo events."""
+    join = "LEFT JOIN event_schedule s ON s.event_id = e.event_id"
+    real, args = "s.demo_key IS NULL", ()
+    if not planner_ready():
+        # Keep the same bounded aggregate queries during an upgrade. Match complete
+        # seed records or an original sample note, never a title alone.
+        join = ""
+        matches, values = [], []
+        for seed in EVENTS:
+            matches.append("(e.title=%s AND e.description=%s AND e.event_time=%s "
+                           "AND e.location=%s AND e.max_participants=%s)")
+            values.extend(seed)
+        for sample in SAMPLES.values():
+            note = sample_note(sample)
+            matches.append("(e.title=%s AND e.location=%s AND RIGHT(e.description,%s)=%s)")
+            values.extend((sample["title"], sample["location"], len(note), note))
+        real = "NOT COALESCE((" + " OR ".join(matches) + "),0)"
+        args = tuple(values)
+
+    summary = one(f"""
+        SELECT
+          COUNT(IF(e.status='upcoming' AND TIMESTAMP(e.event_date, e.event_time) > NOW(), 1, NULL)) AS upcoming,
+          COUNT(IF(e.event_date = CURDATE() AND e.status IN ('upcoming','ongoing'), 1, NULL)) AS today,
+          COUNT(IF(e.event_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 6 DAY
+                   AND e.status IN ('upcoming','ongoing'), 1, NULL)) AS this_week
+        FROM events e
+        {join}
+        WHERE e.status IN ('upcoming','ongoing') AND e.event_date >= CURDATE() AND {real}
+    """, args)
+    registrations = one(f"""
+        SELECT COUNT(*) AS total
+        FROM participants p
+        JOIN events e ON e.event_id = p.event_id
+        {join}
+        WHERE {real}
+    """, args)["total"]
+    announced = rows(f"""
+        SELECT e.event_id, e.title, e.event_date, e.event_time, e.location, e.status
+        FROM events e
+        {join}
+        WHERE e.status IN ('upcoming','ongoing') AND e.event_date >= CURDATE() AND {real}
+        ORDER BY e.event_id DESC LIMIT 3
+    """, args)
+    limited = rows(f"""
+        SELECT e.event_id, e.title, e.event_date, e.event_time, e.location,
+               e.max_participants - COUNT(p.participant_id) AS remaining, e.max_participants
+        FROM events e
+        {join}
+        LEFT JOIN participants p ON p.event_id = e.event_id
+        WHERE {OPEN} AND e.max_participants IS NOT NULL AND {real}
+        GROUP BY e.event_id, e.title, e.event_date, e.event_time, e.location, e.max_participants
+        HAVING remaining BETWEEN 1 AND GREATEST(5, FLOOR(e.max_participants * 0.2))
+        ORDER BY remaining ASC, e.event_date ASC, e.event_time ASC LIMIT 3
+    """, args)
+    recent_regs = rows(f"""
+        SELECT p.registered_at, e.event_id, e.title, e.location
+        FROM participants p
+        JOIN events e ON e.event_id = p.event_id
+        {join}
+        WHERE {real}
+        ORDER BY p.registered_at DESC, p.participant_id DESC LIMIT 4
+    """, args)
+
+    activity = [
+        {
+            "kind": "registration",
+            "label": "Student registered",
+            "title": r["title"],
+            "url": url_for(".event_details", event_id=r["event_id"]),
+            "when": r["registered_at"].strftime("%d %b, %I:%M %p IST"),
+        }
+        for r in recent_regs
+    ]
+    if len(activity) < 4:
+        seen_ids = {r["event_id"] for r in recent_regs}
+        for e in announced:
+            if len(activity) >= 4:
+                break
+            if e["event_id"] not in seen_ids:
+                activity.append({
+                    "kind": "announced",
+                    "label": "Event announced",
+                    "title": e["title"],
+                    "url": url_for(".event_details", event_id=e["event_id"]),
+                    "when": "Event on " + e["event_date"].strftime("%d %b %Y"),
+                })
+
+    return {
+        "upcoming": summary["upcoming"],
+        "today": summary["today"],
+        "this_week": summary["this_week"],
+        "registrations": registrations,
+        "announced": announced,
+        "limited": limited,
+        "activity": activity,
+    }
+
+
 def listing(view):
     limit, offset = page_args()
     filters, args = [], [current_id()]
@@ -198,8 +297,9 @@ def listing(view):
         samples.sort(key=lambda event: event["event_date"], reverse=direction == "DESC")
     order = f" ORDER BY e.event_date {direction}, e.event_time {direction}, e.event_id LIMIT %s OFFSET %s"
     result = rows(select_event() + where + order, (*args, limit, offset))
+    pulse = campus_pulse() if view == "home" and not status and not g.query and g.page == 1 else None
     return render_template("events.html", view=view, stats=stats, statuses=statuses, samples=samples,
-                           next_up=next_event(),
+                           pulse=pulse, next_up=next_event(),
                            suggestions=[prepare_event(e) for e in suggestions],
                            events=[prepare_event(e) for e in paged(result)])
 

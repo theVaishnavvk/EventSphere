@@ -67,13 +67,17 @@ def month():
     first = date(year, number, 1)
     last = date(year, number, monthrange(year, number)[1])
     uid = g.user["user_id"] if g.user else 0
+    staff = bool(g.user and g.user["role"] in ("admin", "organizer"))
     ready = planner_ready()
     fields = "s.end_time" if ready else "NULL AS end_time,e.description,e.max_participants"
+    staff_fields = ",e.organizer_id,u.name AS organizer_name" if staff else ""
+    staff_join = "LEFT JOIN users u ON u.user_id=e.organizer_id" if staff else ""
     join = "LEFT JOIN event_schedule s ON s.event_id=e.event_id" if ready else ""
     real = "AND s.demo_key IS NULL" if ready else ""
     items = rows(f"""SELECT e.event_id,e.title,e.event_date,e.event_time,{fields},e.location,e.status,
-                           p.participant_id IS NOT NULL joined
+                           p.participant_id IS NOT NULL joined{staff_fields}
                     FROM events e {join}
+                    {staff_join}
                     LEFT JOIN participants p ON p.event_id=e.event_id AND p.student_id=%s
                     WHERE e.event_date BETWEEN %s AND %s {real}
                     AND e.status IN ('upcoming','ongoing','completed')

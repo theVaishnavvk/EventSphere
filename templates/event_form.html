@@ -8,7 +8,7 @@
 <section class="panel editor">
   <h1>{{ heading }}</h1>
   <p>Students can register for upcoming events and today’s ongoing events while seats remain. Mark the event completed when it ends.</p>
-  <form method="post" class="grid" id="event-editor">
+  <form method="post" class="grid" id="event-editor" data-user-id="{{ g.user.user_id }}" data-role="{{ g.user.role }}">
     {{ token() }}
     <label class="wide">Event title<input name="title" value="{{ request.form.get('title', event.title) }}" maxlength="150" required></label>
     <label class="wide">Date<input name="date" type="date" value="{{ request.form.get('date',event.event_date) }}" required></label>

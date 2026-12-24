@@ -19,11 +19,21 @@ def fill(page, **fields):
             control.fill(str(value))
 
 
+def open_menu(page):
+    toggle = page.locator(".nav-toggle")
+    if toggle.is_visible() and toggle.get_attribute("aria-expanded") == "false":
+        toggle.click()
+
+
 def button(page, text):
+    if text == "Sign out":
+        open_menu(page)
     page.get_by_role("button", name=text, exact=True).click()
 
 
 def link(page, text):
+    if text in {"About", "Join as student", "Explore", "Sign in", "Profile", "My Events", "Dashboard", "Accounts"}:
+        open_menu(page)
     page.get_by_role("link", name=text, exact=True).first.click()
 
 
@@ -57,6 +67,7 @@ def test_browser(width, tmp_path):
                 fill(p, email=role+"@example.edu" if role!="student" else "browser@example.edu",
                      password=c.password, role=role)
                 button(p, "Sign in")
+                open_menu(p)
                 expect(p.get_by_role("button", name="Sign out")).to_be_visible()
                 layout()
 

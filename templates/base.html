@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/planner.css') }}">
   <script defer src="{{ url_for('static', filename='js/script.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/planner.js') }}"></script>
+  {% block page_assets %}{% endblock %}
 </head>
 <body>
 {% macro token() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
@@ -26,39 +27,58 @@
   </nav>
   {% endif %}
 {% endmacro %}
+{% set ep = request.endpoint or '' %}
 <a class="skip" href="#content">Skip to content</a>
-<header><div class="wrap bar">
+<header class="site-header"><div class="wrap bar">
   <a class="brand" href="{{ url_for('site.home') }}">
     <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <path d="M2 12 16 4l14 8H2Zm3 3h22M7 15v10m6-10v10m6-10v10m6-10v10M4 25h24M2 29h28"/>
-    </svg>EventSphere
+    </svg><span>EventSphere</span>
   </a>
-  <nav aria-label="Main">
-    <a href="{{ url_for('site.home') }}">Explore</a>
-    <a href="{{ url_for('site.about') }}">About</a>
-    {% if g.user %}
-      <a href="{{ url_for('site.' + dashboards[g.user.role]) }}">{{ 'My Events' if g.user.role=='student' else 'Dashboard' }}</a>
-      {% if g.user.role=='student' %}<a href="{{ url_for('site.profile') }}">Profile</a>{% endif %}
-      {% if g.user.role=='admin' %}<a href="{{ url_for('site.users') }}">Accounts</a>{% endif %}
-      {% if not g.planner_issue %}
-      <div class="bell" data-url="{{ url_for('site.inbox') }}" data-token="{{ csrf_token() }}">
-        <button type="button" class="bell-open" aria-expanded="false" aria-controls="inbox" aria-label="Notifications">
-          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20a2.3 2.3 0 0 0 4 0M12 3V1"/>
-          </svg><span class="badge" hidden></span>
-        </button>
-        <section hidden id="inbox" aria-label="Notifications">
-          <div class="inbox-head"><strong>Notifications</strong><button type="button" class="text-action" hidden>Mark all as read</button></div>
-          <div class="messages"></div>
-          <p class="inbox-status" role="status">Checking for updates…</p>
-        </section>
-      </div>
-      {% endif %}
-      <form method="post" action="{{ url_for('site.logout') }}">{{ token() }}<button class="outline">Sign out</button></form>
-    {% else %}
-      <a href="{{ url_for('site.login') }}">Sign in</a>
-      <a class="button" href="{{ url_for('site.register') }}">Join as student</a>
+  <div class="bar-utility">
+    {% if g.user and not g.planner_issue %}
+    <div class="bell" data-url="{{ url_for('site.inbox') }}" data-token="{{ csrf_token() }}">
+      <button type="button" class="bell-open" aria-expanded="false" aria-controls="inbox" aria-label="Notifications">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20a2.3 2.3 0 0 0 4 0M12 3V1"/>
+        </svg><span class="badge" hidden></span>
+      </button>
+      <section hidden id="inbox" aria-label="Notifications">
+        <div class="inbox-head"><strong>Notifications</strong><button type="button" class="text-action" hidden>Mark all as read</button></div>
+        <div class="messages"></div>
+        <p class="inbox-status" role="status">Checking for updates…</p>
+      </section>
+    </div>
     {% endif %}
+    <button type="button" class="nav-toggle" aria-expanded="true" aria-controls="main-nav" aria-label="Toggle navigation menu">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path class="line-top" d="M4 7h16"/><path class="line-mid" d="M4 12h16"/><path class="line-bot" d="M4 17h16"/>
+      </svg>
+    </button>
+  </div>
+  <nav id="main-nav" class="main-nav is-open" aria-label="Main">
+    <div class="nav-links">
+      <a class="nav-link{% if ep=='site.home' %} active{% endif %}" {% if ep=='site.home' %}aria-current="page"{% endif %} href="{{ url_for('site.home') }}">Explore</a>
+      <a class="nav-link{% if ep=='site.about' %} active{% endif %}" {% if ep=='site.about' %}aria-current="page"{% endif %} href="{{ url_for('site.about') }}">About</a>
+      {% if g.user %}
+        {% set dash_ep = 'site.' + dashboards[g.user.role] %}
+        <a class="nav-link{% if ep==dash_ep %} active{% endif %}" {% if ep==dash_ep %}aria-current="page"{% endif %} href="{{ url_for(dash_ep) }}">{{ 'My Events' if g.user.role=='student' else 'Dashboard' }}</a>
+        {% if g.user.role=='student' %}<a class="nav-link{% if ep=='site.profile' %} active{% endif %}" {% if ep=='site.profile' %}aria-current="page"{% endif %} href="{{ url_for('site.profile') }}">Profile</a>{% endif %}
+        {% if g.user.role=='admin' %}<a class="nav-link{% if ep in ('site.users','site.new_user') %} active{% endif %}" {% if ep in ('site.users','site.new_user') %}aria-current="page"{% endif %} href="{{ url_for('site.users') }}">Accounts</a>{% endif %}
+      {% endif %}
+    </div>
+    <div class="nav-account">
+      {% if g.user %}
+        <span class="user-chip" title="{{ g.user.email }}">
+          <span class="user-avatar" aria-hidden="true">{{ g.user.name[:1]|upper }}</span>
+          <span class="user-meta"><strong>{{ g.user.name }}</strong><small>{{ g.user.role|capitalize }}</small></span>
+        </span>
+        <form method="post" action="{{ url_for('site.logout') }}">{{ token() }}<button class="outline">Sign out</button></form>
+      {% else %}
+        <a class="nav-link{% if ep=='site.login' %} active{% endif %}" {% if ep=='site.login' %}aria-current="page"{% endif %} href="{{ url_for('site.login') }}">Sign in</a>
+        <a class="button nav-cta" href="{{ url_for('site.register') }}">Join as student</a>
+      {% endif %}
+    </div>
   </nav>
 </div></header>
 <main class="wrap" id="content">

@@ -6,6 +6,7 @@
   <section>
     <span class="tag {{ event.status }}">{{ event.status|capitalize }}</span>
     {% if event.is_sample %}<span class="eyebrow">Sample event</span>{% endif %}
+    {% if event.status=='upcoming' and event.starts %}<span class="countdown-pill" data-start="{{ event.starts.isoformat() }}+05:30"></span>{% endif %}
     <h1>{{ event.title }}</h1>
     <p class="description">{{ event.description }}</p>
     <dl class="spec">
