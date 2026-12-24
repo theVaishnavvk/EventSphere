@@ -116,7 +116,7 @@ def test_browser(width, tmp_path):
             link(p,"Explore")
             fill(p,q="New Hall")
             button(p,"Apply")
-            expect(p.get_by_text("Campus concert")).to_be_visible()
+            expect(p.locator(".results").get_by_text("Campus concert")).to_be_visible()
             layout()
             p.set_viewport_size({"width":768,"height":950})
             layout()
@@ -131,7 +131,7 @@ def test_browser(width, tmp_path):
             assert c.scalar("SELECT COUNT(*) FROM participants WHERE event_id=%s AND student_id=%s",(eid,student))==1
             link(p,"My Events")
             p.reload()
-            expect(p.get_by_text("Campus concert")).to_be_visible()
+            expect(p.locator(".results").get_by_text("Campus concert")).to_be_visible()
             logout()
             p.go_back()
             if p.get_by_text("Campus concert").count():
@@ -209,6 +209,23 @@ def test_browser(width, tmp_path):
             p.get_by_label("Remove photo when I save").check()
             button(p,"Save changes")
             expect(p.locator("img.portrait")).to_have_count(0)
+            logout()
+            link(p,"24-Hour Campus Hackathon")
+            link(p,"Sign in to register")
+            fill(p,email="browser@example.edu",password=c.password,role="student")
+            button(p,"Sign in")
+            expect(p.get_by_role("heading",name="24-Hour Campus Hackathon")).to_be_visible()
+            button(p,"Confirm registration")
+            expect(p.get_by_text("Registration confirmed.",exact=True)).to_be_visible()
+            expect(p.get_by_text("7 seats remaining")).to_be_visible()
+            link(p,"Explore")
+            layout()
+            expect(p.locator(".results").get_by_text("24-Hour Campus Hackathon")).to_have_count(1)
+            p.locator("article").filter(has_text="Block Printing Workshop").get_by_role("link",name="Register").click()
+            button(p,"Confirm registration")
+            link(p,"My Events")
+            for title in ("24-Hour Campus Hackathon","Block Printing Workshop"):
+                expect(p.locator(".results").get_by_text(title)).to_be_visible()
             assert not errors
             browser.close()
     finally:

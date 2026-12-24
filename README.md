@@ -1,33 +1,42 @@
 # EventSphere
 
-EventSphere helps a college run an event from the first announcement to the attendance report. Students can find an event and reserve a seat. Organizers can see who registered, take attendance and download a roster.
+[Live demo](https://eventsphere-gamma-six.vercel.app/) · [Local setup](#local-setup) · [Try the workflow](#try-the-workflow) · [Testing](#testing) · [Deployment](#deployment)
 
-![Guest view of the campus calendar with search, date sorting and seats remaining for demo events](docs/screenshots/calendar.png)
+EventSphere is a college event management system. Students reserve seats through a public campus calendar. Organizers manage their events and take attendance. Administrators manage accounts, assign organizers and download participation reports.
 
-[Mobile preview](docs/screenshots/calendar-mobile.png) · [Local setup](#local-setup) · [Deploy on Vercel](docs/vercel.md) · [Try the workflow](#try-the-workflow) · [Testing and contributions](CONTRIBUTING.md)
+## Explore the calendar
 
-## What each role can do
+Open **Monthly schedule** on Explore or your dashboard. Select a date to see times, venues and links. Students can spot their registrations. Organizers and admins can check availability in the event editor. Fictional examples remain available on Explore and do not reserve campus dates.
 
-| Role | Workflow |
+Sign in to use the notification bell. In-app reminders are checked while the site is active. See the [calendar guide and test results](docs/calendar.md) for timing, scheduling rules and the **required upgrade for existing installations**.
+
+Visitors can search by title or location, filter by status and sort by date. **Explore** shows upcoming events and today's ongoing events by default. Choose **Completed** or **Cancelled** to find those listings. All dates and times use India Standard Time (UTC+05:30).
+
+The **Sample events** section includes examples across all four statuses. Students can reserve the remaining seats at the hackathon, theatre auditions and printing workshop. The first confirmed registration saves the event and its date to the calendar under the first active administrator. The event then appears in the regular list. Initial sample counts are illustrative. Only actual online registrations appear in rosters and reports. The admin capacity field controls the online allocation. The [theatre auditions example](https://eventsphere-gamma-six.vercel.app/sample_events/theatre-auditions) also shows applicants awaiting review, who do not occupy confirmed seats.
+
+## Accounts and registration
+
+| Role | What you can do |
 | --- | --- |
-| Visitor | Search by title or location, filter by status, sort by date and view event details. |
-| Student | Join, register for an upcoming event, see registrations and attendance in **My Events**, and update a profile and photo. |
-| Organizer | Create events, manage assigned events, view registrants, mark or clear attendance and export rosters as CSV. |
-| Admin | Manage accounts and assignments, manage all events, remove registrations and download event and student reports. |
+| Student | Join through **Join as student**, edit your profile and photo, register for events, and check registrations and attendance in **My Events**. |
+| Organizer | Create events, edit or cancel events assigned to you, mark or clear attendance, and export participant rosters as CSV. |
+| Admin | Create accounts, change account status, assign organizers, manage all events, remove registrations, and export event participation and student activity reports. |
 
-All times use **India Standard Time (UTC+05:30)**. Registration closes at the start time or when seats run out. The app locks the event row while checking capacity, and MySQL enforces one registration per student per event.
+Only students can sign up publicly. Students can register for **Upcoming** events scheduled for today or later and **Ongoing** events today while seats remain. Registration stays open after the start time and closes when the event is marked completed or cancelled, or its calendar date passes in IST. Selecting **Confirm registration** reserves a seat immediately. The app locks the event row while checking capacity, and a unique database constraint prevents duplicate registrations.
 
-## Stack
+## Technology
 
-Python and Flask render Jinja templates. MySQL stores events, registrations, accounts and profiles. Pillow processes profile photos. Flask and Vercel serve the files in `public/static/` at `/static/`. There is no frontend build step.
+Python 3.12 and Flask render Jinja templates. The frontend uses HTML, CSS and vanilla JavaScript with no build step. Pillow processes student profile photos. The app connects to MySQL through Connector/Python.
 
-For a fresh hosted deployment, start with the [TiDB Cloud Starter guide](docs/tidb.md), then follow the [Vercel dashboard guide](docs/vercel.md). See the [compatibility and test report](docs/migration-report.md) for the local results and pending cloud checks. The setup script requires enforced checks and foreign keys. Use `python create_db.py --verify-only` to inspect a configured database without writing data.
+The [schema](database/schema.sql) has eight tables. `users` stores accounts, `student_profiles` and `organizer_profiles` hold role-specific details, and `participants` links students to `events` and records attendance. The calendar adds `event_schedule`, `schedule_days` and `notifications`.
 
 ## Local setup
 
-These instructions use Windows PowerShell, Python 3.12 with the `py` launcher, Git and a running MySQL 8 server with the `mysql` client on PATH. The tested server version is 8.0.41. Use a fresh database for this walkthrough. Chrome is only needed for the browser tests.
+Use Windows PowerShell, Python 3.12 with the `py` launcher, Git and a running MySQL 8 server with enforced foreign keys and `CHECK` constraints. Make sure the `mysql` client is on your PATH. These steps assume a fresh local database.
 
-### 1. Install the dependencies
+### 1. Install dependencies
+
+If you already have the repository, open its root directory and skip the first two commands. Use the same PowerShell session for the remaining steps.
 
 ```powershell
 git clone https://github.com/theVaishnavvk/EventSphere.git
@@ -38,73 +47,80 @@ $python = ".\.venv\Scripts\python.exe"
 & $python -m pip check
 ```
 
-If you already have a checkout, start at the virtual environment step in the project root. Run the remaining commands in the same PowerShell session.
-
-### 2. Configure the app
+### 2. Configure the application
 
 ```powershell
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 & $python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Edit your local `.env`. Put the generated value in `SECRET_KEY` and use a different, unique password for `DB_PASSWORD`. Keep both private. Existing environment variables take precedence over the file.
+In `.env`, set `SECRET_KEY` to the generated value and choose a separate password for `DB_PASSWORD`. Keep both private. Existing environment variables take precedence over `.env`.
 
-| Setting | Local value or requirement |
-| --- | --- |
-| `SECRET_KEY` | Random Flask session signing key, at least 32 characters. |
-| `DB_HOST`, `DB_PORT` | `127.0.0.1`, `3306` for the local server. |
-| `DB_NAME` | `eventsphere` for the SQL below. |
-| `DB_USER`, `DB_PASSWORD` | `eventsphere_app` and its MySQL password. |
-| `DB_SSL_CA_B64` | Leave blank for local MySQL. Remote connections require the provider's Base64-encoded PEM CA bundle. |
-| `COOKIE_SECURE` | `0` for local HTTP. Use `1` when serving over HTTPS. |
+For this walkthrough, use the [example configuration](.env.example) defaults of `127.0.0.1:3306`, database `eventsphere` and user `eventsphere_app`. Leave `DB_SSL_CA_B64` empty for local MySQL and keep `COOKIE_SECURE=0` for local HTTP.
 
-### 3. Prepare MySQL
+### 3. Create the MySQL application account
 
-Open the MySQL client with a setup account that can create users, databases and tables and grant privileges.
+Use a MySQL administrator for setup. The application rejects `root` as its runtime user.
 
 ```powershell
 mysql -u root -p
 ```
 
-In the MySQL prompt, replace the password marker with the same password you set for `DB_PASSWORD`. The app account needs only data access to this database.
+At the MySQL prompt, replace the password marker with the value you chose for `DB_PASSWORD`.
 
 ```sql
-CREATE USER 'eventsphere_app'@'localhost' IDENTIFIED BY '<your-generated-database-password>';
+CREATE USER 'eventsphere_app'@'localhost' IDENTIFIED BY '<your-database-password>';
 GRANT SELECT, INSERT, UPDATE, DELETE ON eventsphere.* TO 'eventsphere_app'@'localhost';
 EXIT
 ```
 
-Back in PowerShell, replace the example email with your own. The initializer prompts separately for the MySQL setup password and a new **EventSphere admin** password of 10–128 characters. It creates the database and five tables from [the schema](database/schema.sql).
+### 4. Initialize and verify the database
+
+Back in PowerShell, replace `admin@example.org` with your email. Enter the MySQL setup password when prompted, then choose and confirm a separate EventSphere admin password of 10–128 characters.
 
 ```powershell
 & $python create_db.py --setup-user root --admin admin@example.org
+& $python create_db.py --verify-only
 ```
 
-### 4. Start the app
+The first command creates the database, tables and initial admin. Rerunning it preserves existing accounts. The second checks the schema with the application account without writing data.
+
+### 5. Start Flask
 
 ```powershell
 & $python -m flask --app app run --host 127.0.0.1
 ```
 
-Open [the calendar](http://127.0.0.1:5000/) or [sign in](http://127.0.0.1:5000/login) with the **Admin** role. The interface is labeled **Campus Events**. A fresh calendar starts empty. Stop the development server with Ctrl+C.
+Open the [local calendar](http://127.0.0.1:5000/). Choose **Sign in**, select **Admin** and enter the email and EventSphere password from step 4. Press Ctrl+C in PowerShell to stop the server.
 
 ## Try the workflow
 
-1. As admin, open **Accounts → Create account** and add an organizer.
-2. Sign in as the organizer. Select **+ Add event**, choose **Upcoming**, enter a future date and time, a location and a capacity, then select **Create event**.
-3. Sign out and choose **Join as student**. Sign in as the student, find the event under **Explore**, select **Register** and confirm. Check **My Events**.
-4. Return as the organizer. Open **Participants**, mark the student present and select **Export CSV**. Keep roster downloads private.
+1. As admin, open **Accounts → Create account** and select **Organizer**. Create the account, then sign out.
+2. Sign in as the organizer. Choose **+ Add event**, set **Upcoming**, enter a title, future date, start and end times, location and capacity, then select **Create event**.
+3. Sign out, select **Join as student** and create a student account. Sign in as **Student** and find the new event under **Explore**. Choose **Register → Confirm registration** and check **My Events**.
+4. Sign back in as the organizer. Open **Participants**, mark the student **Present** and select **Export CSV**. Keep downloaded rosters private.
 
-To populate a local demo instead of entering events by hand, create one active admin and one active organizer, then run this command with the server stopped.
+### Optional local demo data
+
+To practice registration with more events, run the following command against your local database after creating an active organizer. If Flask is still running, press Ctrl+C first and restart it afterwards.
 
 ```powershell
 & $python -m flask --app app seed-demo-events
 ```
 
-The command schedules up to six sample events 2–30 days ahead. It skips titles already scheduled for today or later. If several staff accounts share a role, use `--admin EMAIL` or `--organizer EMAIL` to select one.
+This writes up to six upcoming events to MySQL, scheduled 2–30 days ahead. It skips titles already scheduled for today or later. If you have multiple active admins or organizers, specify `--admin EMAIL` or `--organizer EMAIL` to select the accounts.
 
-## Development
+## Testing
 
-The Flask factory and CLI live in [app.py](app.py). The main workflows are in [accounts.py](accounts.py), [events.py](events.py), [participants.py](participants.py) and [profiles.py](profiles.py). See [CONTRIBUTING.md](CONTRIBUTING.md) for database and browser tests.
+Install the development dependencies and run the deployment configuration checks without a database connection.
 
-This setup runs the Flask development server on loopback. Read [SECURITY.md](SECURITY.md) before handling student data or planning a deployment. No license has been selected for this repository.
+```powershell
+& $python -m pip install -r requirements-dev.txt
+& $python -m pytest -q tests/test_deployment.py
+```
+
+For integration and browser tests, follow the [test setup](CONTRIBUTING.md#run-the-tests). The full suite uses a disposable local MySQL server, separate test credentials and Playwright with Google Chrome. It leaves the generated test databases in place.
+
+## Deployment
+
+The Vercel entry point is [`wsgi:app`](wsgi.py). For a hosted setup, follow the [TiDB Cloud Starter guide](docs/tidb.md) and then the [Vercel guide](docs/vercel.md). Remote database connections require a Base64-encoded public CA bundle in `DB_SSL_CA_B64`. Initialize the database separately before deployment and review the [security guidance](SECURITY.md) before handling student data.

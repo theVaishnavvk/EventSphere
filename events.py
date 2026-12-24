@@ -1,14 +1,16 @@
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 from mysql.connector import IntegrityError
 
 from accounts import access, dashboard, page_args, paged, site
 from db import execute, one, rows
+from notifications import event_saved, registered
+from scheduling import lock_day, next_event, validate_slot
 
 STATUSES = ("upcoming", "ongoing", "completed", "cancelled")
 
-# Read-only examples have slugs, never database IDs or registration actions.
+# Open samples become ordinary calendar events on the first confirmed booking.
 SAMPLES = {
     "campus-hackathon": dict(
         title="24-Hour Campus Hackathon", status="ongoing", days=0, event_time=time(0),
@@ -38,29 +40,86 @@ SAMPLES = {
 }
 
 
-def sample_event(slug):
-    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+def sample_event(slug, today):
     data = SAMPLES[slug]
-    return dict(data, slug=slug, event_date=today + timedelta(days=data["days"]))
+    event = dict(data, slug=slug, event_date=today + timedelta(days=data["days"]),
+                 bookable=data["status"] in ("upcoming", "ongoing"), joined=False, organizer_id=None)
+    return prepare_event(event)
+
+
+def sample_note(sample):
+    return (f'{sample["organizer_name"]} · {sample["enrolled"]} seats already reserved. '
+            'The remaining seats are open for online registration.')
+
+
+def saved_sample_slug(event):
+    for slug, sample in SAMPLES.items():
+        if (event["title"] == sample["title"] and event["location"] == sample["location"]
+                and event["description"].endswith(sample_note(sample))):
+            return slug
+
+
+def scheduled_samples():
+    # Keep the saved occurrence (even if cancelled) until its date passes.
+    saved = rows("""SELECT e.event_id,s.demo_key FROM events e JOIN event_schedule s USING(event_id)
+                    WHERE e.event_date>=CURDATE() AND s.demo_key IS NOT NULL
+                    ORDER BY e.event_date,e.event_id""")
+    result = {}
+    for event in saved:
+        result.setdefault(event["demo_key"], event["event_id"])
+    return result
+
+
+def find_sample(slug, booking=False):
+    if slug not in SAMPLES:
+        abort(404)
+    sample = sample_event(slug, one("SELECT CURDATE() AS today")["today"])
+    if not sample["bookable"]:
+        if booking:
+            abort(404)
+        return sample
+    if booking:
+        # Serialize simultaneous first reservations before looking for a saved event.
+        admin = one("""SELECT user_id FROM users WHERE role='admin' AND active=1
+                       ORDER BY user_id LIMIT 1 FOR UPDATE""")
+    eid = scheduled_samples().get(slug)
+    if eid:
+        sample = get_event(eid)
+    if not booking:
+        return sample
+    if request.form.get("date") != sample["event_date"].isoformat():
+        abort(409, "The event date has changed. Reopen the event to check the new date.")
+    if eid:
+        return sample
+    if not admin:
+        abort(409, "An administrator must be active to open this sample event.")
+    # Only the remaining seats are available online. No fictional student records.
+    description = sample["description"] + "\n\n" + sample_note(sample)
+    eid = execute(INSERT_EVENT, (sample["title"], description, sample["event_date"], sample["event_time"],
+                                 sample["location"], sample["remaining"], sample["status"], None,
+                                 admin["user_id"])).lastrowid
+    execute("INSERT INTO event_schedule(event_id,demo_key) VALUES(%s,%s)", (eid, slug))
+    return get_event(eid)
 
 
 @site.get("/sample_events/<slug>")
 @access()
 def sample_details(slug):
-    if slug not in SAMPLES:
-        abort(404)
-    return render_template("event_details.html", event=sample_event(slug))
+    return render_template("event_details.html", event=find_sample(slug))
 
 
 INSERT_EVENT = """INSERT INTO events(title,description,event_date,event_time,location,
                   max_participants,status,organizer_id,created_by) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)"""
-OPEN = "e.status='upcoming' AND e.event_date>=CURDATE() AND TIMESTAMP(e.event_date,e.event_time)>NOW()"
+OPEN = """((e.status='upcoming' AND e.event_date>=CURDATE())
+           OR (e.status='ongoing' AND e.event_date=CURDATE()))"""
 SELECT_EVENT = f"""
     SELECT e.*, u.name AS organizer_name, creator.role AS creator_role,
+           s.end_time,s.demo_key,TIMESTAMP(e.event_date,e.event_time) starts,
            (SELECT COUNT(*) FROM participants p WHERE p.event_id=e.event_id) AS enrolled,
            m.participant_id AS joined, m.attendance,
            {OPEN} AS bookable
     FROM events e JOIN users creator ON creator.user_id=e.created_by
+    LEFT JOIN event_schedule s ON s.event_id=e.event_id
     LEFT JOIN users u ON u.user_id=e.organizer_id
     LEFT JOIN participants m ON m.event_id=e.event_id AND m.student_id=%s
 """
@@ -71,17 +130,29 @@ def current_id():
 
 
 def prepare_event(event):
-    event["can_manage"] = g.user is not None and (
+    event["can_manage"] = "event_id" in event and g.user is not None and (
         g.user["role"] == "admin" or
         (g.user["role"] == "organizer" and event["organizer_id"] == current_id())
     )
     event["remaining"] = (event["max_participants"] - event["enrolled"]
                           if event["max_participants"] is not None else None)
+    # The public totals include the sample's original seats. Staff edit the
+    # online allocation and their rosters contain only actual registrations.
+    event["confirmed"] = event["enrolled"]
+    event["capacity"] = event["max_participants"]
+    slug = event.get("demo_key")
+    event["is_sample"] = bool(slug or event.get("slug"))
+    if slug in SAMPLES and event["capacity"]:
+        sample = SAMPLES[slug]
+        event["confirmed"] += sample["enrolled"]
+        event["capacity"] += sample["enrolled"]
+        event["applicants"] = sample.get("applicants")
+        event["organizer_name"] = event["organizer_name"] or sample["organizer_name"]
     if event["joined"]:
         event["reason"] = "Already registered"
     elif not event["bookable"]:
         event["reason"] = "Registration closed"
-    elif not event["remaining"]:
+    elif event["remaining"] is None or event["remaining"] <= 0:
         event["reason"] = "Event full"
     return event
 
@@ -109,7 +180,7 @@ def listing(view):
     if view == "home":
         statuses = STATUSES
         if request.args.get("status") not in ("completed", "cancelled"):
-            filters.append(f"(({OPEN}) OR (e.status='ongoing' AND e.event_date=CURDATE()))")
+            filters.append(OPEN)
     elif view == "student":
         filters.append("m.participant_id IS NOT NULL")
         if not offset and not g.query and not request.args.get("status"):
@@ -144,13 +215,17 @@ def listing(view):
     direction = "DESC" if request.args.get("sort") == "latest" else "ASC"
     if view == "home" and not offset:
         query = g.query.casefold()
-        samples = [sample_event(slug) for slug, event in SAMPLES.items()
-                   if (not status or event["status"] == status)
+        today = one("SELECT CURDATE() AS today")["today"]
+        saved = scheduled_samples()
+        samples = [sample_event(slug, today) for slug, event in SAMPLES.items()
+                   if slug not in saved
+                   and (not status or event["status"] == status)
                    and (query in event["title"].casefold() or query in event["location"].casefold())]
         samples.sort(key=lambda event: event["event_date"], reverse=direction == "DESC")
     order = f" ORDER BY e.event_date {direction}, e.event_time {direction}, e.event_id LIMIT %s OFFSET %s"
     result = rows(SELECT_EVENT + where + order, (*args, limit, offset))
     return render_template("events.html", view=view, stats=stats, statuses=statuses, samples=samples,
+                           next_up=next_event(),
                            suggestions=[prepare_event(e) for e in suggestions],
                            events=[prepare_event(e) for e in paged(result)])
 
@@ -193,7 +268,8 @@ def event_values(existing):
         raise ValueError("Provide a title and location up to 150 characters and a description up to 5,000.")
     try:
         start = datetime.strptime(data.get("date", "") + " " + data.get("time", ""), "%Y-%m-%d %H:%M")
-        if start.year < 1000:
+        if (start.year < 1000 or start.date().isoformat() != data.get("date")
+                or start.strftime("%H:%M") != data.get("time")):
             raise ValueError
     except ValueError:
         raise ValueError("Enter a valid date and start time.") from None
@@ -223,19 +299,22 @@ def event_values(existing):
                 raise ValueError("Select an active organizer or leave the event unassigned.")
     elif "organizer_id" in data and data["organizer_id"] != str(owner):
         abort(403)
-    return title, description, start.date(), start.strftime("%H:%M"), location, capacity, status, owner
+    return title, description, start.date(), start.strftime("%H:%M"), location, capacity, status, int(owner) if owner else None
 
 
 @site.route("/add_event", methods=["GET", "POST"])
 @site.route("/edit_event/<int:event_id>", methods=["GET", "POST"])
 @access("admin", "organizer")
 def event_form(event_id=None):
+    if request.method == "POST":
+        lock_day()
     event = get_event(event_id, manage=True) if event_id is not None else {}
     if event.get("status") == "archived":
         abort(403)
     if request.method == "POST":
         try:
             values = event_values(event)
+            end_time = validate_slot(values, event)
         except ValueError as exc:
             flash(str(exc), "error")
         else:
@@ -244,7 +323,10 @@ def event_form(event_id=None):
                            location=%s,max_participants=%s,status=%s,organizer_id=%s WHERE event_id=%s""",
                         (*values, event_id))
             else:
-                execute(INSERT_EVENT, (*values, current_id()))
+                event_id = execute(INSERT_EVENT, (*values, current_id())).lastrowid
+            execute("""INSERT INTO event_schedule(event_id,end_time) VALUES(%s,%s)
+                       ON DUPLICATE KEY UPDATE end_time=%s""", (event_id, end_time, end_time))
+            event_saved(get_event(event_id), event)
             flash("Event updated." if event else "Event created.", "success")
             return dashboard()
     organizers = []
@@ -263,20 +345,29 @@ def delete_event(event_id):
 
 
 @site.route("/register_event/<int:event_id>", methods=["GET", "POST"])
+@site.route("/sample_events/<slug>/register", methods=["GET", "POST"])
 @access("student")
-def register_event(event_id):
-    event = get_event(event_id)
+def register_event(event_id=None, slug=None):
+    if slug is not None:
+        event = find_sample(slug, booking=request.method == "POST")
+        if "reason" in event and "event_id" not in event:
+            abort(404)
+        event_id = event.get("event_id")
+    else:
+        event = get_event(event_id)
     if "reason" in event:
         flash(event["reason"], "info")
     elif request.method == "GET":
         return render_template("event_details.html", event=event, confirm=True)
     else:
         try:
-            execute("INSERT INTO participants(event_id,student_id) VALUES(%s,%s)", (event_id, current_id()))
+            participant_id = execute("INSERT INTO participants(event_id,student_id) VALUES(%s,%s)",
+                                     (event_id, current_id())).lastrowid
         except IntegrityError as exc:
             if exc.errno != 1062:
                 raise
             flash("Already registered.", "info")
         else:
+            registered(event, participant_id)
             flash("Registration confirmed.", "success")
     return redirect(url_for(".event_details", event_id=event_id))

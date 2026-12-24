@@ -17,8 +17,15 @@ COLUMNS = {
                    created_by="int", organizer_id="int?"),
     "participants": dict(participant_id="int", event_id="int", student_id="int", registered_at="timestamp",
                          attendance="tinyint?"),
+    "event_schedule": dict(event_id="int", end_time="time?", demo_key="varchar(60)?"),
+    "schedule_days": dict(schedule_date="date"),
+    "notifications": dict(notification_id="int", user_id="int", event_id="int?",
+                          audience="enum('admin','organizer','student')", kind="varchar(24)",
+                          dedupe_key="varchar(128)", title="varchar(100)", message="varchar(500)",
+                          created_at="timestamp", read_at="datetime?"),
 }
-UNIQUE = {"users": ("email",), "participants": ("event_id", "student_id")}
+UNIQUE = {"users": ("email",), "participants": ("event_id", "student_id"),
+          "notifications": ("user_id", "dedupe_key")}
 FOREIGN = {
     ("organizer_profiles", "user_id", "users", "user_id", "RESTRICT"),
     ("student_profiles", "user_id", "users", "user_id", "CASCADE"),
@@ -26,6 +33,9 @@ FOREIGN = {
     ("events", "organizer_id", "users", "user_id", "RESTRICT"),
     ("participants", "event_id", "events", "event_id", "CASCADE"),
     ("participants", "student_id", "users", "user_id", "RESTRICT"),
+    ("event_schedule", "event_id", "events", "event_id", "CASCADE"),
+    ("notifications", "user_id", "users", "user_id", "CASCADE"),
+    ("notifications", "event_id", "events", "event_id", "CASCADE"),
 }
 
 
@@ -41,7 +51,7 @@ def verify_columns(cur, table):
         kind = re.sub(r"^(int|tinyint)\(\d+\)", r"\1", kind)
         fields[name] = kind + ("?" if nullable == "YES" else "")
         label = f"{table}.{name}"
-        auto = name == next(iter(COLUMNS[table])) and table in {"users", "events", "participants"}
+        auto = name == next(iter(COLUMNS[table])) and table in {"users", "events", "participants", "notifications"}
         require(("auto_increment" in extra.lower()) == auto, label + " AUTO_INCREMENT")
         expected = {"active": "1", "session_version": "1", "created_at": "current_timestamp",
                     "registered_at": "current_timestamp"}.get(name)
@@ -65,6 +75,13 @@ def verify_indexes(cur, table):
     require(keys.pop("PRIMARY", {}) == {1: primary}, table + " primary key")
     actual = [tuple(cols[n] for n in sorted(cols)) for cols in keys.values()]
     require(actual == ([UNIQUE[table]] if table in UNIQUE else []), table + " unique keys")
+    if table == "notifications":
+        cur.execute("SHOW INDEX FROM notifications")
+        indexes = {}
+        for row in cur.fetchall():
+            indexes.setdefault(row[2], {})[row[3]] = row[4]
+        require(indexes.get("inbox") == {1:"user_id", 2:"read_at", 3:"notification_id"}
+                and indexes.get("event_notices") == {1:"event_id", 2:"kind"}, "notification indexes")
 
 
 def checks(ddl):

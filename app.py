@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import click
 from flask import Flask, abort, render_template, request, session, url_for
@@ -37,6 +37,8 @@ def create_app(options=None):
     app.cli.add_command(seed_demo_events)
     app.jinja_env.globals.update(csrf_token=csrf_token, dashboards=DASH, attendance=ATTENDANCE)
     app.jinja_env.filters["clock"] = clock
+    ist = timezone(timedelta(hours=5, minutes=30))
+    app.jinja_env.globals["ist_today"] = lambda: datetime.now(ist).date().isoformat()
 
     @app.template_global()
     def page_url(page):

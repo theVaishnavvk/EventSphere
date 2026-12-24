@@ -44,24 +44,24 @@
       {% elif view=='student' and e.joined %}<p>Attendance · {{ attendance[e.attendance] }}</p>
       {% else %}<p>{{ e.description|truncate(135) }}</p>{% endif %}
       {% if view=='home' and not e.can_manage %}
-        <p><strong>{{ e.enrolled }} confirmed</strong>{% if e.status=='cancelled' %} before cancellation{% endif %}{% if e.applicants %} · {{ e.applicants }} applicants awaiting review{% endif %}{% if e.attended %} · {{ e.attended }} attended{% endif %}</p>
+        <p><strong>{{ e.confirmed }} confirmed</strong>{% if e.status=='cancelled' %} before cancellation{% endif %}{% if e.applicants %} · {{ e.applicants }} applicants awaiting review{% endif %}{% if e.attended %} · {{ e.attended }} attended{% endif %}</p>
       {% endif %}
     </div>
     <div class="side">
-      {% if e.slug %}
-        <strong>{{ e.max_participants }} seats</strong>
-        <a href="{{ details }}">View details →</a>
-      {% elif e.can_manage %}
+      {% if e.can_manage %}
         <a href="{{ url_for('.participants',event_id=e.event_id) }}">Participants</a>
         {% if e.status!='archived' %}<a href="{{ url_for('.event_form',event_id=e.event_id) }}">Edit event</a>{% endif %}
       {% else %}
         <strong>{{ e.reason if e.reason else (e.remaining|string + (' seat left' if e.remaining==1 else ' seats left')) }}</strong>
-        {% if g.user and g.user.role=='student' and not e.reason %}<a class="button" href="{{ url_for('.register_event',event_id=e.event_id) }}">Register</a>
-        {% else %}<a href="{{ url_for('.event_details',event_id=e.event_id) }}">View details →</a>{% endif %}
+        {{ register_link(e) }}
+        {% if e.reason or staff %}<a href="{{ details }}">View details →</a>{% endif %}
       {% endif %}
     </div>
   </article>
 {% endmacro %}
+<div class="with-planner">
+{% include 'planner.html' %}
+<div class="results">
 {% if events or not suggestions %}
 <form class="filters" method="get">
   <label>Search events<input name="q" maxlength="150" placeholder="Title or location" value="{{ g.query }}"></label>
@@ -105,4 +105,6 @@
   </div>
 </section>
 {% endif %}
+ </div>
+</div>
 {% endblock %}

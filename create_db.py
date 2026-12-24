@@ -12,7 +12,8 @@ from database.verify import COLUMNS, require, verify_schema
 from db import IntegrityConfigurationError, is_tidb, require_tidb_integrity, transaction
 
 TABLES = set(COLUMNS)
-BASE_TABLES = TABLES - {"student_profiles"}
+CALENDAR_TABLES = {"schedule_days", "event_schedule", "notifications"}
+PREVIOUS = TABLES - CALENDAR_TABLES
 
 
 def schema_statements():
@@ -28,7 +29,7 @@ def schema_statements():
     return statements
 
 
-def initialize(options, *, existing_database=False, verify_only=False):
+def initialize(options, *, existing_database=False, verify_only=False, calendar_upgrade=False):
     statements = schema_statements()
     server = options.copy()
     name = identifier(server["database"])
@@ -51,16 +52,24 @@ def initialize(options, *, existing_database=False, verify_only=False):
         objects = cur.fetchall()
         existing = {row[0] for row in objects}
         require(all(row[1] == "BASE TABLE" for row in objects), "unexpected view")
-        local_upgrade = options["host"].lower() in LOOPBACK and existing == BASE_TABLES and not verify_only
+        local = options["host"].lower() in LOOPBACK
+        upgrade = (not verify_only and existing <= TABLES and
+                   ((local and PREVIOUS - {"student_profiles"} <= existing)
+                    or (calendar_upgrade and PREVIOUS <= existing)))
+        if calendar_upgrade:
+            require(upgrade, "expected a verified existing installation")
         if existing or verify_only:
-            require(existing == TABLES or local_upgrade, "unexpected or incomplete table set")
+            require(existing == TABLES or upgrade, "unexpected or incomplete table set")
             verify_schema(cur, existing, statements)
         if not verify_only and existing != TABLES:
-            # Only a verified, local four-table installation may add student_profiles.
+            # Create missing tables only after verifying all existing definitions.
             for table, statement in statements.items():
                 if table not in existing:
                     cur.execute(statement)
             verify_schema(cur, TABLES, statements)
+    if not verify_only and (calendar_upgrade or (existing and upgrade and existing != TABLES)):
+        from upgrade_calendar import tag_examples
+        tag_examples(options)
 
 
 def seed(options, accounts):
@@ -86,7 +95,7 @@ def main():
     parser.add_argument("--admin", help="create the initial administrator by email")
     parser.add_argument("--setup-user", help="database username with schema privileges")
     parser.add_argument("--existing-database", action="store_true", help="skip CREATE DATABASE")
-    parser.add_argument("--verify-only", action="store_true", help="read-only checks of all five tables")
+    parser.add_argument("--verify-only", action="store_true", help="read-only checks of all tables")
     args = parser.parse_args()
     options = settings()["DB"]
     if args.admin and (args.verify_only or not valid_email(args.admin.strip().lower())):

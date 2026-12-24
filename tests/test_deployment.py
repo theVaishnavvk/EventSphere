@@ -68,7 +68,7 @@ def test_vercel_entrypoint_and_assets(deployment):
     assert Path(db["ssl_ca"]).read_bytes() == pem
     assert app.config["SESSION_COOKIE_SECURE"] and not app.debug
     client = app.test_client()
-    for asset in ("css/style.css", "js/script.js", "campus.svg"):
+    for asset in ("css/style.css", "js/script.js", "campus.svg", "css/planner.css", "js/planner.js"):
         with client.get("/static/" + asset) as response:
             assert response.status_code == 200
             assert response.data == (ROOT / "public/static" / asset).read_bytes()

@@ -1,0 +1,27 @@
+<aside class="planner" aria-label="Campus schedule">
+  {% if next_up %}
+  <section class="next-event">
+    <div class="eyebrow">Next up</div>
+    <a href="{{ url_for('site.event_details',event_id=next_up.event_id) }}">{{ next_up.title }}</a>
+    <p>{{ next_up.starts.strftime('%d %b · %I:%M %p') }} IST · {{ next_up.location }}</p>
+    <span data-start="{{ next_up.starts.isoformat() }}+05:30"></span>
+  </section>
+  {% endif %}
+  <details open class="month-card" data-today="{{ ist_today() }}" data-url="{{ url_for('site.month') }}"
+           data-exclude="{{ event.event_id if planning and event else '' }}">
+    <summary>{{ 'Check availability' if planning else 'Monthly schedule' }}</summary>
+    <div class="month-body">
+      <div class="month-controls">
+        <button type="button" aria-label="Previous month" data-step="-1">‹</button>
+        <strong aria-live="polite"></strong>
+        <button type="button" aria-label="Next month" data-step="1">›</button>
+      </div>
+      <div class="weekdays" aria-hidden="true">{% for name in ['Mo','Tu','We','Th','Fr','Sa','Su'] %}<span>{{ name }}</span>{% endfor %}</div>
+      <div class="month-days" role="group" aria-label="Dates"></div>
+      <div class="legend"><span>Scheduled</span>{% if g.user and g.user.role=='student' %}<span class="mine">Registered</span>{% endif %}<span class="vacant">Free</span></div>
+      <button type="button" class="text-action today-link">Today’s events</button>
+      <div class="day-events" aria-live="polite"></div>
+      <small>IST · Demo events excluded{% if planning and event %} · Current event excluded{% endif %}</small>
+    </div>
+  </details>
+</aside>

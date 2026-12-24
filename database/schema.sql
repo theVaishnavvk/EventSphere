@@ -63,3 +63,34 @@ CREATE TABLE IF NOT EXISTS participants (
     FOREIGN KEY (event_id) REFERENCES events(event_id) ON DELETE CASCADE,
     FOREIGN KEY (student_id) REFERENCES users(user_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS event_schedule (
+    event_id INT PRIMARY KEY,
+    end_time TIME,
+    demo_key VARCHAR(60),
+    CHECK (end_time BETWEEN '00:00:00' AND '23:59:59'),
+    INDEX demo_lookup (demo_key),
+    FOREIGN KEY (event_id) REFERENCES events(event_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS schedule_days (
+    schedule_date DATE PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notifications (
+    notification_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    event_id INT,
+    audience ENUM('admin','organizer','student') NOT NULL,
+    kind VARCHAR(24) NOT NULL,
+    dedupe_key VARCHAR(128) NOT NULL,
+    title VARCHAR(100) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at DATETIME,
+    UNIQUE KEY once_per_user (user_id,dedupe_key),
+    INDEX inbox (user_id,read_at,notification_id),
+    INDEX event_notices (event_id,kind),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (event_id) REFERENCES events(event_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

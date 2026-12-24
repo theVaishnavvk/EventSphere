@@ -1,0 +1,109 @@
+# Compact calendar and reminders
+
+## Using the planner
+
+Open **Monthly schedule** on Explore or a dashboard. On small screens, expand it first. Use the previous and next buttons to change months, or choose **Today's events** to return to today. Arrow keys move focus between dates. Enter or Space selects a date. A dot means one event and a number means several. The list shows time, venue, status and a link to the event. Students see a separate marker and **Registered** label for their own bookings.
+
+**Next up** shows a student’s next registration or an organizer’s next assigned event with a countdown. Times use IST (UTC+05:30). Fictional events remain bookable through Explore and can appear in personal schedules. They never occupy real calendar slots. An installation containing only demo and archived records has no marked dates.
+
+On **Add event** or **Edit event**, select a day to set the form date and preview other events. A busy day can still have available rooms and times. Up to three nearby empty dates in the displayed month are suggested, starting from today or later. The preview is advisory. The server rechecks the booking when you save.
+
+### Scheduling rules
+
+- New active bookings and changes to the booking slot, venue or organizer require an end time later on the same day. Back-to-back bookings are allowed. Overnight bookings are unsupported.
+- Upcoming and ongoing real events block overlapping times for the same venue or the same assigned organizer. Venue matching ignores case and extra whitespace. Different spellings or aliases for one room still need consistent naming by staff.
+- Completed events remain visible for reference. Cancelled, archived and fictional events are omitted. None of these block a booking.
+- Existing events retain their original start times. An unknown end appears as **End unknown**. Only the known start can be protected until an organizer supplies the end. Review these bookings before relying on availability.
+- Creation and edits lock the destination date in `schedule_days` before checking overlaps and saving in the same transaction. This works even on an empty date. The application uses READ COMMITTED and pessimistic transactions on TiDB. Direct SQL writers and older application releases bypass these rules.
+
+### Notifications and privacy
+
+Open the bell to view up to 12 notices, unread first. Use **View event**, **Mark as read** or **Mark all as read**. The badge counts all visible unread notices. Escape closes the panel.
+
+| Recipient | Notices |
+| --- | --- |
+| Student | New bookable campus events, registration confirmations, registered event changes, cancellations and reminders |
+| Organizer | Registrations and reminders for assigned events, conflicts encountered during scheduling |
+| Admin | Event creation and changes, registrations and scheduling conflicts |
+
+Authenticated pages check the inbox when active and poll every 90 seconds while visible. A hidden tab pauses polling. The next check generates due reminders in batches of up to 20 events per user. Each event has a 24-hour and a 1-hour reminder window. If the first check is in the last hour, only the more urgent reminder is generated. Records include the event, start time, venue and link. Rescheduling, cancellation, reassignment and removal of a registration invalidate affected reminders.
+
+**Delivery while the site is closed is not guaranteed.** There is no background worker, push service or email delivery. An event can start before the user next opens the site.
+
+`GET /calendar?month=YYYY-MM` queries only the specified month and adds the viewer's own registration flag. It returns no roster or student contact information. `POST /notifications` requires a signed-in session and the existing CSRF token. Inbox queries and read actions are scoped to the account and role. SQL parameters carry user values. Existing roster and CSV authorization still applies.
+
+## Upgrade an existing installation
+
+Fresh databases use the [standard setup](../README.md#local-setup). Existing installations need an explicit migration before the new application serves traffic. No new environment variables are required.
+
+| Added table | Purpose |
+| --- | --- |
+| `event_schedule` | Event ID, optional end time and fictional event marker |
+| `schedule_days` | One persistent date key per day touched by scheduling writes. An entry alone never indicates a booking. |
+| `notifications` | Recipient, role, related event, message, timestamps and unique per-user deduplication key |
+
+1. Rehearse on a separate staging database with synthetic records. For TiDB, review the [integrity, account and TLS instructions](tidb.md) through step 4. Use the existing database name and restricted runtime credentials. Keep the installation's signing key stable. Verify the intended host, database and TLS identity check. Keep the separate setup account off Vercel.
+2. Obtain approval before touching live TiDB. Verify a restorable backup, pause writes and record the account, event and registration totals. Identify any edited fictional examples by ID. Run the following from the project root in the configured PowerShell session using the Python environment from setup.
+
+~~~powershell
+$setup = Read-Host "Separate setup SQL username"
+& $python upgrade_calendar.py --setup-user $setup
+if ($LASTEXITCODE -ne 0) { throw "Review migration output before proceeding" }
+& $python create_db.py --verify-only
+~~~
+
+3. The upgrade verifies existing tables and creates missing additions. It preserves the original records. DDL may commit one table at a time. On failure, inspect the database before rerunning. The script can resume with compatible existing tables. The final verification uses the restricted runtime identity and must report **Schema verified**.
+4. Compare the original totals. Review the following query against known fictional examples. The migration matches the original seed's title, description, time, location and capacity or a saved sample marker. For edited examples that no longer match, rerun the upgrade with one `--demo-id NUMBER` per confirmed fictional ID, then verify again. Review unexpected matches with the database owner before release.
+
+~~~sql
+SELECT e.event_id, e.title, e.event_date, s.demo_key, s.end_time
+FROM events e LEFT JOIN event_schedule s USING (event_id)
+WHERE s.demo_key IS NOT NULL
+   OR (e.status IN ('upcoming', 'ongoing') AND s.end_time IS NULL)
+ORDER BY e.event_date, e.event_id;
+~~~
+
+## Safe release
+
+Run the [local suite](../CONTRIBUTING.md#run-the-tests) against disposable local MySQL only. In a separate approved TiDB staging installation, repeat the booking race with two organizers, registration, reminder, permission and CSV checks. Confirm only one overlapping reservation succeeds. Verify the Preview environment uses isolated credentials and synthetic data.
+
+Get approval before pushing to main or triggering production deployment. An integrated branch can deploy automatically. Follow the [Vercel guide](vercel.md) with `wsgi:app`, existing TLS settings and the restricted runtime identity. Keep migration and seeding commands out of builds, startup and requests. Avoid serving writes from old and new versions together.
+
+After release check the home page, both planner assets, one month response, dashboards and bell. If verification fails, pause scheduling writes, restore the prior application revision and leave the additive tables intact. Reconcile any writes made through older code before re-enabling the planner.
+
+## Verification on 24 December 2026
+
+**66 passed in 117.68 seconds** on Python 3.12.6, pytest 9.2.0, local MySQL 8.0.41 and headless Chrome. This includes five planner integration tests and one new browser test. Dependency and JavaScript syntax checks passed.
+
+| Automated coverage | Result |
+| --- | --- |
+| Upgrade | Repeated the five-to-eight-table upgrade twice on a disposable database. Original event data, unknown end and demo marker verified. |
+| Calendar | Month boundaries, invalid months, multiple events, free dates, student and guest visibility, demo exclusion and legacy starts passed. |
+| Booking | Two organizers submitted the same slot concurrently. Exactly one event was stored. Venue normalization, organizer overlap, different rooms, adjacent slots, invalid times, edits and cancellation passed. |
+| Inbox | Role isolation, access denial, unread counts, individual and bulk reads, registration, updates, cancellations, organizer transfers and roster removals passed. |
+| Reminders | Two concurrent checks for events starting in 59, 1,439 and 1,442 minutes produced two due reminders total. Repeated checks preserved read state. |
+| Chrome | Navigation, today, keyboard focus, registration markers, details, countdown, bell, date suggestions and responsive layouts passed. No polls occurred during 180 simulated hidden seconds. One poll resumed on visibility. |
+| Existing features | Authentication, dashboards, profile photos, student registration, attendance, participant management and CSV tests passed. |
+| Load and deployment | Local run with 1,000 events and 3,000 registrations measured 61.9 ms median and 74.2 ms maximum over 25 admin page requests. Local WSGI, static assets, TLS configuration and simulated TiDB checks passed. |
+
+### Manual regression
+
+Used interactive Flask client requests against isolated synthetic data and visually inspected Chrome screenshots. Browser clicks were automated. Desktop and mobile screenshots showed a selected date with two events and one registration, a mobile availability preview with three alternatives, and a mobile inbox with two unread notices and one read notice.
+
+1. Booked Film club at 14:30–16:00 IST on 26 December in Media Room. A 15:30 booking for the same room was rejected. A 16:00 booking succeeded.
+2. Registered a student. December returned both events and marked only Film club as joined. January returned none. Checked My Events, Next up, confirmation, organizer alert and CSV export.
+3. Moved Film club to West Hall within the next hour. One reminder and an update appeared. Marking all as read and refreshing kept the unread count at zero. Cancellation removed the reminder and freed the calendar slot.
+4. Verified the student received HTTP 403 for the roster while the admin received HTTP 200.
+5. Verified the local installation kept 6 accounts, 9 events and 6 registrations after upgrade. Six seed events were tagged. Schema verification passed. The running local homepage, About page, December calendar response, planner CSS and JavaScript returned HTTP 200.
+
+No real TiDB migration, GitHub push or Vercel deployment was performed. Local timing does not predict cloud latency.
+
+## Files in this change
+
+| Area | Added | Updated |
+| --- | --- | --- |
+| Application | `scheduling.py`, `notifications.py` | `app.py`, `events.py`, `demo.py`, `participants.py`, `.vercelignore` |
+| Database | `upgrade_calendar.py` | `create_db.py`, `database/schema.sql`, `database/verify.py` |
+| Interface | `templates/planner.html`, `public/static/css/planner.css`, `public/static/js/planner.js` | `templates/base.html`, `templates/events.html`, `templates/event_form.html`, `templates/event_details.html` |
+| Tests | `tests/test_planner.py`, `tests/test_planner_browser.py` | `tests/conftest.py`, `tests/test_browser.py`, `tests/test_demo.py`, `tests/test_deployment.py`, `tests/test_system.py` |
+| Guides | `docs/calendar.md` | `README.md`, `docs/tidb.md`, `docs/vercel.md` |

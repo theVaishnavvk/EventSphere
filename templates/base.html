@@ -5,10 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Campus events{% endblock %} · College Event Management</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/planner.css') }}">
   <script defer src="{{ url_for('static', filename='js/script.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/planner.js') }}"></script>
 </head>
 <body>
 {% macro token() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% macro register_link(event) %}
+  {% if not event.reason and (not g.user or g.user.role=='student') %}
+    {% set target = {'slug':event.slug} if event.slug else {'event_id':event.event_id} %}
+    <a class="button" href="{{ url_for('site.register_event' if g.user else 'site.login', **target) }}">{{ 'Register' if g.user else 'Sign in to register' }}</a>
+  {% endif %}
+{% endmacro %}
 {% macro pager() %}
   {% if g.more or g.page > 1 %}
   <nav class="actions pager" aria-label="Pagination">
@@ -32,6 +40,18 @@
       <a href="{{ url_for('site.' + dashboards[g.user.role]) }}">{{ 'My Events' if g.user.role=='student' else 'Dashboard' }}</a>
       {% if g.user.role=='student' %}<a href="{{ url_for('site.profile') }}">Profile</a>{% endif %}
       {% if g.user.role=='admin' %}<a href="{{ url_for('site.users') }}">Accounts</a>{% endif %}
+      <div class="bell" data-url="{{ url_for('site.inbox') }}" data-token="{{ csrf_token() }}">
+        <button type="button" class="bell-open" aria-expanded="false" aria-controls="inbox" aria-label="Notifications">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20a2.3 2.3 0 0 0 4 0M12 3V1"/>
+          </svg><span class="badge" hidden></span>
+        </button>
+        <section hidden id="inbox" aria-label="Notifications">
+          <div class="inbox-head"><strong>Notifications</strong><button type="button" class="text-action" hidden>Mark all as read</button></div>
+          <div class="messages"></div>
+          <p class="inbox-status" role="status">Checking for updates…</p>
+        </section>
+      </div>
       <form method="post" action="{{ url_for('site.logout') }}">{{ token() }}<button class="outline">Sign out</button></form>
     {% else %}
       <a href="{{ url_for('site.login') }}">Sign in</a>

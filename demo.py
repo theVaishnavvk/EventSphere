@@ -57,5 +57,7 @@ def seed_demo_events(admin, organizer):
             owner = organizer_id if index % 2 == 0 else None
             cur.execute(INSERT_EVENT, (title, description, today + timedelta(days=days[index]), start,
                                        location, capacity, "upcoming", owner, owner or admin_id))
+            cur.execute("INSERT INTO event_schedule(event_id,demo_key) VALUES(%s,%s)",
+                        (cur.lastrowid, f"seed-{index}"))
             added += 1
     click.echo(f"Added {added} demo events. Skipped {len(EVENTS) - added} existing dates.")

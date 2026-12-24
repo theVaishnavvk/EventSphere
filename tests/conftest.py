@@ -46,7 +46,7 @@ class Campus:
 
     def form(self, **values):
         return dict(dict(title="Campus concert", location="Main Hall", description="Live music",
-                         date=self.future, time="09:05", max_participants=8, status="upcoming"), **values)
+                         date=self.future, time="09:05", end_time="10:05", max_participants=8, status="upcoming"), **values)
 
     def event(self, **values):
         data = self.form(**values)

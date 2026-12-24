@@ -2,14 +2,20 @@
 {% set heading = 'Edit event' if event else 'Add event' %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
+<div class="with-planner editor-layout">
+{% set planning = true %}
+{% include 'planner.html' %}
 <section class="panel editor">
   <h1>{{ heading }}</h1>
-  <p>Choose Upcoming and a future start time to open student registration. Registration closes when the event starts or all seats are taken.</p>
-  <form method="post" class="grid">
+  <p>Students can register for upcoming events and today’s ongoing events while seats remain. Mark the event completed when it ends.</p>
+  <form method="post" class="grid" id="event-editor">
     {{ token() }}
     <label class="wide">Event title<input name="title" value="{{ request.form.get('title', event.title) }}" maxlength="150" required></label>
-    <label>Date<input name="date" type="date" value="{{ request.form.get('date',event.event_date) }}" required></label>
+    <label class="wide">Date<input name="date" type="date" value="{{ request.form.get('date',event.event_date) }}" required></label>
+    <div class="wide availability" role="status" hidden></div>
     <label>Start time (IST)<input name="time" type="time" value="{{ request.form.get('time',event.event_time|clock(true) if event else '') }}" required></label>
+    <label>End time (IST)<input name="end_time" type="time" value="{{ request.form.get('end_time',event.end_time|clock(true) if event else '') }}" {% if not event or event.end_time %}required{% endif %}></label>
+    {% if event and not event.end_time %}<small class="wide">End time unknown. Enter it when rescheduling.</small>{% endif %}
     <label>Location<input name="location" value="{{ request.form.get('location',event.location) }}" maxlength="150" required></label>
     <label>Capacity<input type="number" min="{{ event.enrolled or 1 }}" max="2147483647" name="max_participants" value="{{ request.form.get('max_participants',event.max_participants) }}" required></label>
     <label>Status<select name="status" required>
@@ -30,4 +36,5 @@
     </div>
   </form>
 </section>
+</div>
 {% endblock %}

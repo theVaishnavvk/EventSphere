@@ -16,8 +16,8 @@ def test_install_and_empty(campus):
     seed(c.db, c.accounts)
     assert len(before) == 6 and before == c.sql("SELECT * FROM users ORDER BY user_id")
     assert all(check_password_hash(r["password_hash"], c.password) for r in before)
-    assert len(c.sql("SHOW TABLES")) == 5
-    assert c.scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'") == 5
+    assert len(c.sql("SHOW TABLES")) == 8
+    assert c.scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'") == 8
     guest = c.app.test_client()
     home = guest.get("/").data
     assert b"Sample events" in home and b"No events found" not in home
@@ -25,7 +25,7 @@ def test_install_and_empty(campus):
     assert not c.app.debug
     for asset in ("css/style.css", "js/script.js", "campus.svg"):
         assert guest.get("/static/" + asset).status_code == 200
-    assert len(list(c.app.url_map.iter_rules())) == 26
+    assert len(list(c.app.url_map.iter_rules())) == 29
 
 
 def test_auth(campus):
@@ -138,7 +138,8 @@ def test_event_crud_and_scope(campus):
 def test_registration_and_concurrency(campus):
     c = campus
     student=c.login(4)
-    for values in (dict(status="cancelled"),dict(status="completed"),dict(date=c.past),dict(status="ongoing")):
+    for values in (dict(status="cancelled"),dict(status="completed"),dict(date=c.past),
+                   dict(status="ongoing", date=c.past),dict(status="ongoing"),dict(status="archived")):
         eid=c.event(title="Closed"+str(values), **values)
         for client_method in ("get","post"):
             path=f"/register_event/{eid}"

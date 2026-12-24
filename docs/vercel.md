@@ -2,6 +2,8 @@
 
 ## 1. Prepare the database and network
 
+For an existing installation, complete the [calendar upgrade](calendar.md#upgrade-an-existing-installation) before releasing the new code. Use the first step below for a fresh installation.
+
 1. Follow the [TiDB Cloud Starter setup guide](tidb.md) through runtime verification. Keep that PowerShell session open. Your database must pass both the schema check and a calendar request before deploying.
 2. Use separate SQL accounts for the installer and the application. Only the restricted runtime account belongs in Vercel. Never configure schema setup, migration, demo seeding or password reset as a build command.
 3. Ensure Vercel can reach the provider's public endpoint through the firewall. Where fixed IP rules are required, configure an approved solution such as [Vercel Static IPs](https://vercel.com/docs/networking/static-ips) and allow the assigned outbound addresses. If project creation must come first, complete the network setup before serving traffic.
@@ -11,7 +13,7 @@
 
 Only publish a reviewed revision with owner approval. An existing Git integration can deploy automatically when its branch changes. Verify previews are isolated before publishing.
 
-1. Confirm that the [GitHub main branch](https://github.com/theVaishnavvk/EventSphere/tree/main) contains the deployment changes. Check for `wsgi.py`, `pyproject.toml`, `.python-version`, `vercel.json`, `.vercelignore`, the updated Python modules, templates and all three files under `public/static/`. Git import reads the pushed branch. Local edits alone are invisible to Vercel.
+1. Confirm that the [GitHub main branch](https://github.com/theVaishnavvk/EventSphere/tree/main) contains the deployment changes. Check for `wsgi.py`, `pyproject.toml`, `.python-version`, `vercel.json`, `.vercelignore`, the updated Python modules, templates and all assets under `public/static/`. Git import reads the pushed branch. Local edits alone are invisible to Vercel.
 2. Open [Vercel New Project](https://vercel.com/new) or choose **Create New → Project** on the dashboard. Select your team, connect GitHub, grant access to **theVaishnavvk/EventSphere** and click **Import**. If it is already connected, open the existing project instead.
 3. Use project name `eventsphere` if available. Select **Flask** as the framework preset, set **Root Directory** to the repository root (`./`) and leave the **Build Command**, **Output Directory** and **Install Command** overrides off. Use `main` as the production branch. There is no start command.
 4. Expand **Environment Variables**. Use the table below. Scope production values to **Production** only. If the import form does not offer environment scopes, use a separate disposable demo configuration for the first deployment. Then set the production values under **Project → Environment Variables** and redeploy. Keep **Enable access to System Environment Variables** on.
@@ -34,7 +36,7 @@ For Preview deployments, use a different signing key, test database, account and
 
 ## 3. Verify the deployment
 
-- Open the HTTPS URL. Check `/`, `/login` and `/about`, then open `/static/css/style.css`, `/static/js/script.js` and `/static/campus.svg`. CSS, JavaScript and SVG should be returned directly. No public URL should include `/public`.
+- Open the HTTPS URL. Check `/`, `/login` and `/about`, then open `/static/css/style.css`, `/static/css/planner.css`, `/static/js/script.js`, `/static/js/planner.js` and `/static/campus.svg`. CSS, JavaScript and SVG should be returned directly. No public URL should include `/public`.
 - Sign in as admin. On a disposable deployment, use [the demo workflow](../README.md#try-the-workflow) to test event creation, registration, attendance and CSV download. Sign out and confirm a protected page redirects to sign-in.
 - If deployment fails, check the build logs for the selected Python version, dependency installation and entry point. A startup error naming an environment variable means its value or target environment needs attention. For a 503, inspect the function logs and check hostname, port, access rules, credentials, CA and schema. Never disable certificate verification to troubleshoot.
 - The app keeps its 3 MiB photo limit. Large CSV exports may exceed [Vercel's response limit](https://vercel.com/docs/functions/limitations). Check real-world export sizes with synthetic data, database connection limits and [security precautions](../SECURITY.md) before using real records.

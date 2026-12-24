@@ -1,5 +1,7 @@
 # EventSphere on TiDB Cloud Starter
 
+For an existing EventSphere database, follow the [calendar upgrade](calendar.md#upgrade-an-existing-installation).
+
 Use this guide for a **fresh MySQL-compatible Starter instance**. The app can still use [native MySQL locally](../README.md#local-setup). Nothing in the app creates remote resources on startup. These are operator instructions for a future, approved setup. Keep the existing database and its backups separate.
 
 ## 1. Choose the target
@@ -80,7 +82,7 @@ $admin = Read-Host "First EventSphere admin email"
 & $python create_db.py --existing-database --setup-user $setup --admin $admin
 ~~~
 
-Enter the setup SQL password when prompted, then a distinct 10–128 character application password twice. The installer checks integrity settings before DDL, creates five tables using [schema.sql](../database/schema.sql), verifies keys and checks, then inserts a hashed admin password. Repeating with the same admin email preserves that account. Existing incompatible or partial remote schemas are refused. DDL can commit table by table. After an interruption, inspect the partial result with the owner before attempting a repair. Never rerun an old destructive initializer.
+Enter the setup SQL password when prompted, then a distinct 10–128 character application password twice. The installer checks integrity settings before DDL, creates eight tables using [schema.sql](../database/schema.sql), verifies keys and checks, then inserts a hashed admin password. Repeating with the same admin email preserves that account. Existing incompatible or partial remote schemas are refused. DDL can commit table by table. After an interruption, inspect the partial result with the owner before attempting a repair. Never rerun an old destructive initializer.
 
 ## 6. Verify with the restricted account
 

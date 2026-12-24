@@ -51,6 +51,8 @@ def remove(event_id, student_id):
     if not execute("DELETE FROM participants WHERE event_id=%s AND student_id=%s",
                    (event_id, student_id)).rowcount:
         abort(404)
+    execute("""DELETE FROM notifications WHERE event_id=%s AND user_id=%s
+               AND kind IN ('reminder','confirmed','updated','cancelled')""", (event_id, student_id))
     flash("Registration removed.", "success")
     return redirect(url_for(".participants", event_id=event_id))
 

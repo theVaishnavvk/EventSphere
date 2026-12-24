@@ -11,6 +11,8 @@
 !/db.py
 !/demo.py
 !/events.py
+!/scheduling.py
+!/notifications.py
 !/participants.py
 !/profiles.py
 !/templates/

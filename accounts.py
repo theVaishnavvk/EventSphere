@@ -77,6 +77,13 @@ def login():
                 and check_password_hash(user["password_hash"], password)):
             session.clear()
             session.update(user_id=user["user_id"], version=user["session_version"])
+            if user["role"] == "student":
+                event_id = request.args.get("event_id", type=int)
+                if event_id and 0 < event_id <= 2147483647:
+                    return redirect(url_for(".register_event", event_id=event_id))
+                slug = request.args.get("slug", "")
+                if re.fullmatch("[a-z-]{1,60}", slug):
+                    return redirect(url_for(".register_event", slug=slug))
             return redirect(url_for(".home" if user["role"] == "student" else "." + DASH[user["role"]]))
         flash("Check your email, password and role, or contact an administrator.", "error")
     return render_template("account.html", mode="login")
