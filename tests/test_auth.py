@@ -92,8 +92,21 @@ def test_auth_browser(auth_server, width, motion):
             addEventListener("pagereveal", event => {
               if (!event.viewTransition) return;
               event.viewTransition.ready.then(() => {
-                const names = document.getAnimations().map(a => a.animationName);
-                document.documentElement.dataset.effects = names.join(" ");
+                const root = document.documentElement;
+                const effects = document.getAnimations();
+                const endTime = selector => document.querySelector(selector).getAnimations()
+                  .reduce((end, a) => Math.max(end, a.effect.getComputedTiming().endTime), 0);
+                const layer = name => getComputedStyle(root, "::view-transition-" + name);
+                root.dataset.motion = JSON.stringify({
+                  effects: effects.map(a => a.animationName),
+                  curtainEnd: endTime(".auth-curtain"),
+                  actionsEnd: endTime(".auth-actions"),
+                  oldGreeting: layer("old(auth-welcome)").animationName,
+                  newArtwork: layer("new(auth-visual)").animationName,
+                  newCard: layer("new(auth-card)").animationName,
+                  oldForm: layer("old(auth-form)").animationName,
+                  newForm: layer("new(auth-form)").animationName
+                });
               }, () => {});
             });
         """)
@@ -102,9 +115,15 @@ def test_auth_browser(auth_server, width, motion):
             if not page.url.endswith(path):
                 page.locator(".auth-actions a").click()
                 if motion != "reduce" and page.evaluate("'onpagereveal' in window"):
-                    effects = page.locator("html[data-effects]").get_attribute("data-effects").split()
-                    assert ("auth-sweep" in effects) == (width > 820)
-                    assert "auth-fade" in effects
+                    transition = page.locator("html[data-motion]").evaluate("el => JSON.parse(el.dataset.motion)")
+                    assert transition["oldGreeting"] == "auth-fade"
+                    assert transition["newArtwork"] == transition["newCard"] == "none"
+                    if width > 820:
+                        assert "auth-sweep" in transition["effects"]
+                        assert 0 < transition["actionsEnd"] <= transition["curtainEnd"] == 600
+                    else:
+                        assert "auth-sweep" not in transition["effects"]
+                        assert transition["oldForm"] == transition["newForm"] == "auth-fade"
                     expect(page.locator("html:active-view-transition")).to_have_count(0)
             expect(page).to_have_url(auth_server + path)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

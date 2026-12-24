@@ -85,12 +85,12 @@
   <div class="auth-visual" id="auth-visual">
     <div class="auth-curtain">
       <div class="auth-scene">
-        <div class="auth-welcome">
-          <h2>{{ 'Join our campus' if joining else 'Welcome back!' }}</h2>
-          <p>{{ 'Meet fellow students and save your spot at campus events.' if joining else 'Catch up on club meetups, workshops and festival nights.' }}</p>
-        </div>
         {% include 'auth_campus.svg' %}
       </div>
+    </div>
+    <div class="auth-welcome">
+      <h2>{{ 'Join our campus' if joining else 'Welcome back!' }}</h2>
+      <p>{{ 'Meet fellow students and save your spot at campus events.' if joining else 'Catch up on club meetups, workshops and festival nights.' }}</p>
     </div>
   </div>
 </section>

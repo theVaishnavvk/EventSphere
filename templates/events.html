@@ -6,7 +6,7 @@
 <section class="heading {{ 'hero' if view=='home' }}">
   <div>
     {% if view=='home' %}<div class="eyebrow">Student life</div>
-    {% else %}<div class="eyebrow">{{ g.user.name }}</div>{% endif %}
+    {% elif staff %}<div class="eyebrow">{{ g.user.name }}</div>{% endif %}
     <h1>{{ heading }}</h1>
     {% if view=='home' %}
       {% if staff %}

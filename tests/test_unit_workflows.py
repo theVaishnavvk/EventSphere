@@ -263,7 +263,14 @@ def test_all_roles_and_browser_mocked_flows(unit_app, monkeypatch):
 
         dash = client.get(dash_path)
         assert dash.status_code == 200
-        assert BeautifulSoup(dash.data, "html.parser").select_one("a.nav-link.active").get_text(strip=True) == nav_text
+        dashboard = BeautifulSoup(dash.data, "html.parser")
+        assert dashboard.select_one("a.nav-link.active").get_text(strip=True) == nav_text
+        heading = dashboard.select_one("section.heading")
+        if uid == 4:
+            assert heading.h1.get_text(strip=True) == "My Events"
+            assert users[uid]["name"] not in heading.get_text()
+        else:
+            assert heading.select_one(".eyebrow").get_text(strip=True) == users[uid]["name"]
 
         if uid in (1, 2):
             assert client.get("/add_event").status_code == 200
